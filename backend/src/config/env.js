@@ -1,0 +1,53 @@
+const dotenv = require('dotenv');
+const path = require('path');
+
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+
+const requireEnv = (key, fallback) => {
+  const value = process.env[key];
+  if (value !== undefined && value !== '') return value;
+  if (fallback !== undefined) return fallback;
+  throw new Error(`Missing required environment variable: ${key}`);
+};
+
+const parseReminderWindows = (raw) => {
+  const source = String(raw || '30,7,1');
+  const parsed = source
+    .split(',')
+    .map((v) => Number.parseInt(v.trim(), 10))
+    .filter((n) => Number.isInteger(n) && n >= 0 && n <= 365);
+  return parsed.length > 0 ? Array.from(new Set(parsed)).sort((a, b) => b - a) : [30, 7, 1];
+};
+
+const env = Object.freeze({
+  NODE_ENV: process.env.NODE_ENV || 'development',
+  PORT: Number(process.env.PORT || 5000),
+  JWT_ACCESS_SECRET: requireEnv(
+    'JWT_ACCESS_SECRET',
+    process.env.NODE_ENV === 'test' ? 'test-access-secret-minimum-32-chars-ok' : undefined
+  ),
+  JWT_REFRESH_SECRET: requireEnv(
+    'JWT_REFRESH_SECRET',
+    process.env.NODE_ENV === 'test' ? 'test-refresh-secret-minimum-32-chars-ok' : undefined
+  ),
+  JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
+  JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+  CORS_ORIGIN: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  COOKIE_SECURE: process.env.COOKIE_SECURE === 'true',
+  COOKIE_SAME_SITE: process.env.COOKIE_SAME_SITE || 'lax',
+  DATA_STORE: process.env.DATA_STORE || 'memory',
+  MONGODB_ENABLED: process.env.MONGODB_ENABLED === 'true',
+  MONGODB_URI: process.env.MONGODB_URI || '',
+  SCHEDULER_ENABLED:
+    process.env.NODE_ENV === 'test'
+      ? false
+      : process.env.SCHEDULER_ENABLED !== 'false',
+  SCHEDULER_INTERVAL_MS: Math.max(
+    5000,
+    Number(process.env.SCHEDULER_INTERVAL_MS || 60 * 60 * 1000)
+  ),
+  SCHEDULER_BATCH_SIZE: Math.max(1, Number(process.env.SCHEDULER_BATCH_SIZE || 50)),
+  WARRANTY_REMINDER_WINDOWS: parseReminderWindows(process.env.WARRANTY_REMINDER_WINDOWS),
+});
+
+module.exports = env;

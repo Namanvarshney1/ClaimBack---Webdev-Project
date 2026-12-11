@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #121613;
+    color: #E8EDE5;
+    font-family: 'Inter', sans-serif;
+  }
+
+  * {
+    border-color: #354138;
+  }
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+.popover-shadow {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}

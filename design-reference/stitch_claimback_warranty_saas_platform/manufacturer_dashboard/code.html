@@ -1,0 +1,582 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manufacturer Dashboard — ClaimBack</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#789477',
+        'on-primary': '#08200C',
+        'primary-hover': '#88A487',
+        'primary-container': '#223125',
+        'on-primary-container': '#A8B9A1',
+        'secondary': '#A8B9A1',
+        'on-secondary': '#121613',
+        'surface': '#121613',
+        'on-surface': '#E8EDE5',
+        'on-surface-muted': '#A0AAA0',
+        'surface-sidebar': '#171E19',
+        'on-surface-sidebar': '#E8EDE5',
+        'surface-card': '#202A23',
+        'on-surface-card': '#E8EDE5',
+        'surface-elevated': '#26372B',
+        'on-surface-elevated': '#E8EDE5',
+        'outline': '#354138',
+        'outline-subtle': '#28332B',
+        'accent': '#C29A64',
+        'on-accent': '#121613',
+        'success': '#8BAE88',
+        'on-success': '#08200C',
+        'success-container': '#1C2E1E',
+        'on-success-container': '#8BAE88',
+        'warning': '#C29A64',
+        'on-warning': '#121613',
+        'warning-container': '#2E2619',
+        'on-warning-container': '#C29A64',
+        'error': '#C97870',
+        'on-error': '#121613',
+        'error-container': '#2E1D1B',
+        'on-error-container': '#C97870',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@350,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Collapsible Sidebar (250px) -->
+    <aside id="app-sidebar" class="w-[250px] shrink-0 bg-surface-sidebar border-r border-outline min-h-[1024px] flex flex-col justify-between transition-all duration-surface-enter" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col">
+        <!-- Brand Header -->
+        <div class="h-16 px-gutter-md border-b border-outline flex items-center justify-between">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <div class="w-8 h-8 rounded bg-primary-container border border-outline flex items-center justify-center text-secondary shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified_user</span>
+            </div>
+            <div class="sidebar-label truncate">
+              <span data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface-sidebar block leading-tight">ClaimBack</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted block">Manufacturer</span>
+            </div>
+          </div>
+          <button id="sidebar-toggle" type="button" aria-label="Collapse sidebar" class="w-7 h-7 rounded flex items-center justify-center text-on-surface-muted hover:text-on-surface hover:bg-surface-elevated transition-colors duration-state-change cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_left</span>
+          </button>
+        </div>
+
+        <!-- Business Workspace Switcher -->
+        <div class="px-gutter-md py-gutter-md border-b border-outline-subtle sidebar-label">
+          <div class="px-gutter-sm py-gutter-xs rounded bg-surface-card border border-outline flex items-center justify-between gap-gutter-xs">
+            <div class="min-w-0">
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Business</p>
+              <p data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface truncate">NovaTech Electronics</p>
+            </div>
+            <span class="material-symbols-outlined text-[16px] text-on-surface-muted shrink-0" aria-hidden="true">unfold_more</span>
+          </div>
+        </div>
+
+        <!-- Manufacturer Navigation -->
+        <nav aria-label="Manufacturer navigation" class="p-gutter-sm flex flex-col gap-gutter-xs">
+          <a href="#" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded bg-primary-container text-secondary border-l-2 border-secondary">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg sidebar-label">Overview</span>
+          </a>
+          <a href="#catalog" class="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-on-surface-muted hover:text-on-surface hover:bg-surface-elevated/60 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">inventory_2</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg sidebar-label">Product Catalog</span>
+          </a>
+          <a href="#policies" class="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-on-surface-muted hover:text-on-surface hover:bg-surface-elevated/60 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">policy</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg sidebar-label">Warranty Policies</span>
+          </a>
+          <a href="#registrations" class="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-on-surface-muted hover:text-on-surface hover:bg-surface-elevated/60 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">fact_check</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg sidebar-label">Registrations</span>
+          </a>
+          <a href="#claims" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-2 rounded text-on-surface-muted hover:text-on-surface hover:bg-surface-elevated/60 transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-sm min-w-0">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">assignment</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg sidebar-label">Claims</span>
+            </span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm px-1.5 py-0.5 rounded-full bg-warning-container text-on-warning-container tabular-nums sidebar-label">14</span>
+          </a>
+          <a href="#service-centers" class="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-on-surface-muted hover:text-on-surface hover:bg-surface-elevated/60 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">build</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg sidebar-label">Service Centers</span>
+          </a>
+          <a href="#retailers" class="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-on-surface-muted hover:text-on-surface hover:bg-surface-elevated/60 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">storefront</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg sidebar-label">Retailers</span>
+          </a>
+          <a href="#analytics" class="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-on-surface-muted hover:text-on-surface hover:bg-surface-elevated/60 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">monitoring</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg sidebar-label">Analytics</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Bottom Settings & Profile -->
+      <div class="p-gutter-sm border-t border-outline-subtle flex flex-col gap-gutter-xs">
+        <a href="#settings" class="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-on-surface-muted hover:text-on-surface hover:bg-surface-elevated/60 transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">settings</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg sidebar-label">Settings</span>
+        </a>
+        <div class="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded bg-surface-card border border-outline">
+          <div class="w-8 h-8 rounded-full bg-primary-container border border-outline flex items-center justify-center text-secondary shrink-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md">EV</span>
+          </div>
+          <div class="min-w-0 sidebar-label">
+            <p data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface truncate">Elena Vance</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted truncate">Warranty Ops Lead</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Application Column -->
+    <div class="flex-1 flex flex-col min-w-0 bg-surface">
+
+      <!-- Top Navigation Bar -->
+      <header class="h-16 bg-surface-sidebar/60 border-b border-outline px-gutter-lg flex items-center justify-between gap-gutter-md">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-gutter-xs text-body-sm">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">NovaTech Electronics</span>
+          <span class="material-symbols-outlined text-[16px] text-on-surface-muted" aria-hidden="true">chevron_right</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Manufacturer Overview</span>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="hidden md:flex items-center relative w-64">
+            <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-3 pointer-events-none" aria-hidden="true">search</span>
+            <input type="search" placeholder="Search claims, SKUs, partners..." aria-label="Global search" class="w-full pl-9 pr-gutter-sm py-1.5 rounded bg-surface border border-outline text-on-surface placeholder-on-surface-muted/60 font-body text-body-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary">
+          </div>
+
+          <a href="../customer-dashboard/CustomerDashboard.html" class="hidden sm:inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded bg-surface-card border border-outline text-on-surface-muted hover:text-on-surface hover:border-secondary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">swap_horiz</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Customer View</span>
+          </a>
+
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications" class="relative inline-flex items-center justify-center w-9 h-9 rounded bg-surface-card text-on-surface border border-outline hover:border-secondary transition-colors duration-state-change cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+            <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-accent"></span>
+          </button>
+
+          <button type="button" aria-label="Open profile menu" class="inline-flex items-center gap-gutter-xs pl-1.5 pr-2 py-1 rounded-full bg-surface-card border border-outline hover:border-secondary transition-colors duration-state-change cursor-pointer">
+            <span class="w-6 h-6 rounded-full bg-primary-container flex items-center justify-center font-label text-label-sm text-secondary">EV</span>
+            <span class="material-symbols-outlined text-[16px] text-on-surface-muted" aria-hidden="true">expand_more</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Workspace -->
+      <main class="p-gutter-lg lg:p-gutter-xl max-w-[1400px] w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <!-- Page Header & Quick Actions -->
+        <section class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
+          <div>
+            <h1 data-design-text-token="display-lg" class="font-display text-display-lg-mobile lg:text-display-lg text-on-surface">Manufacturer Overview</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted mt-1">
+              Monitor products, warranty performance and customer claims.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change cursor-pointer">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Add Product</span>
+            </button>
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded bg-surface-elevated text-on-surface-elevated border border-outline hover:border-secondary transition-colors duration-state-change cursor-pointer">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Create Warranty Policy</span>
+            </button>
+            <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded bg-surface-card text-on-surface border border-outline hover:border-secondary transition-colors duration-state-change cursor-pointer">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Review Pending Claims</span>
+            </button>
+            <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded bg-surface-card text-on-surface-muted border border-outline hover:text-on-surface hover:border-secondary transition-colors duration-state-change cursor-pointer">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Manage Service Centers</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 5 KPI Cards -->
+        <section aria-label="Manufacturer KPIs" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-gutter-md items-stretch">
+          <article class="bg-surface-card border border-outline rounded-md p-gutter-md flex flex-col justify-between gap-gutter-xs h-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Total Products</span>
+            <div class="flex flex-col gap-0.5">
+              <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums">28</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-success">+2 this quarter</span>
+            </div>
+          </article>
+
+          <article class="bg-surface-card border border-outline rounded-md p-gutter-md flex flex-col justify-between gap-gutter-xs h-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Registered Products</span>
+            <div class="flex flex-col gap-0.5">
+              <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums">14,820</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-success">+6.4% MoM</span>
+            </div>
+          </article>
+
+          <article class="bg-surface-card border border-outline rounded-md p-gutter-md flex flex-col justify-between gap-gutter-xs h-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Pending Claims</span>
+            <div class="flex flex-col gap-0.5">
+              <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-warning tabular-nums">14</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">4 urgent</span>
+            </div>
+          </article>
+
+          <article class="bg-surface-card border border-outline rounded-md p-gutter-md flex flex-col justify-between gap-gutter-xs h-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Approved Claims</span>
+            <div class="flex flex-col gap-0.5">
+              <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums">128</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-success">86% approval rate</span>
+            </div>
+          </article>
+
+          <article class="bg-surface-card border border-outline rounded-md p-gutter-md flex flex-col justify-between gap-gutter-xs h-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Avg Resolution Time</span>
+            <div class="flex flex-col gap-0.5">
+              <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums">4.2d</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-success">-0.6d vs SLA</span>
+            </div>
+          </article>
+        </section>
+
+        <!-- Section A & B: Claims Overview + Product Performance -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+          <!-- A. Claims Overview -->
+          <article class="lg:col-span-7 bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <header class="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div>
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Claims Overview</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Monthly volume &amp; approval ratio (Jul – Dec 2026)</p>
+              </div>
+              <div class="flex items-center gap-gutter-md">
+                <span class="inline-flex items-center gap-1.5 font-label text-label-sm text-on-surface">
+                  <span class="w-2.5 h-2.5 rounded-sm bg-primary" aria-hidden="true"></span>
+                  <span>Approved (128)</span>
+                </span>
+                <span class="inline-flex items-center gap-1.5 font-label text-label-sm text-on-surface-muted">
+                  <span class="w-2.5 h-2.5 rounded-sm bg-error" aria-hidden="true"></span>
+                  <span>Rejected (21)</span>
+                </span>
+              </div>
+            </header>
+
+            <!-- Bar Chart: Claims Over Time -->
+            <div class="grid grid-cols-6 gap-gutter-md items-end h-44 pt-gutter-md border-b border-outline-subtle pb-gutter-sm">
+              <div class="flex flex-col items-center gap-gutter-xs h-full justify-end">
+                <div class="w-full max-w-[36px] flex flex-col justify-end h-32 gap-0.5">
+                  <div class="w-full bg-error/80 rounded-t-sm" style="height: 12%;"></div>
+                  <div class="w-full bg-primary rounded-b-sm" style="height: 52%;"></div>
+                </div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Jul</span>
+              </div>
+              <div class="flex flex-col items-center gap-gutter-xs h-full justify-end">
+                <div class="w-full max-w-[36px] flex flex-col justify-end h-32 gap-0.5">
+                  <div class="w-full bg-error/80 rounded-t-sm" style="height: 10%;"></div>
+                  <div class="w-full bg-primary rounded-b-sm" style="height: 60%;"></div>
+                </div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Aug</span>
+              </div>
+              <div class="flex flex-col items-center gap-gutter-xs h-full justify-end">
+                <div class="w-full max-w-[36px] flex flex-col justify-end h-32 gap-0.5">
+                  <div class="w-full bg-error/80 rounded-t-sm" style="height: 14%;"></div>
+                  <div class="w-full bg-primary rounded-b-sm" style="height: 68%;"></div>
+                </div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Sep</span>
+              </div>
+              <div class="flex flex-col items-center gap-gutter-xs h-full justify-end">
+                <div class="w-full max-w-[36px] flex flex-col justify-end h-32 gap-0.5">
+                  <div class="w-full bg-error/80 rounded-t-sm" style="height: 8%;"></div>
+                  <div class="w-full bg-primary rounded-b-sm" style="height: 56%;"></div>
+                </div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Oct</span>
+              </div>
+              <div class="flex flex-col items-center gap-gutter-xs h-full justify-end">
+                <div class="w-full max-w-[36px] flex flex-col justify-end h-32 gap-0.5">
+                  <div class="w-full bg-error/80 rounded-t-sm" style="height: 15%;"></div>
+                  <div class="w-full bg-primary rounded-b-sm" style="height: 75%;"></div>
+                </div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Nov</span>
+              </div>
+              <div class="flex flex-col items-center gap-gutter-xs h-full justify-end">
+                <div class="w-full max-w-[36px] flex flex-col justify-end h-32 gap-0.5">
+                  <div class="w-full bg-error/80 rounded-t-sm" style="height: 9%;"></div>
+                  <div class="w-full bg-secondary rounded-b-sm" style="height: 64%;"></div>
+                </div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Dec</span>
+              </div>
+            </div>
+
+            <!-- Status Strip -->
+            <div class="grid grid-cols-4 gap-gutter-sm pt-gutter-xs">
+              <div>
+                <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Under Review</p>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-warning tabular-nums">14</p>
+              </div>
+              <div>
+                <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">In Service</p>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-secondary tabular-nums">22</p>
+              </div>
+              <div>
+                <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Resolved</p>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-success tabular-nums">106</p>
+              </div>
+              <div>
+                <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Rejected</p>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-error tabular-nums">21</p>
+              </div>
+            </div>
+          </article>
+
+          <!-- B. Product Performance -->
+          <article class="lg:col-span-5 bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <header>
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Product Performance</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Top products by claim volume</p>
+            </header>
+
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">NovaBook Pro 15</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">58 claims · 1.2%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-surface-sidebar overflow-hidden">
+                  <div class="h-full bg-primary rounded-full" style="width: 78%;"></div>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">NovaPhone X</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">41 claims · 0.8%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-surface-sidebar overflow-hidden">
+                  <div class="h-full bg-secondary rounded-full" style="width: 56%;"></div>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">NovaSound Wireless Headphones</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">29 claims · 0.9%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-surface-sidebar overflow-hidden">
+                  <div class="h-full bg-primary rounded-full" style="width: 40%;"></div>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">NovaTab Air</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">19 claims · 0.6%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-surface-sidebar overflow-hidden">
+                  <div class="h-full bg-secondary rounded-full" style="width: 26%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <footer class="pt-gutter-sm border-t border-outline-subtle flex items-center justify-between text-body-sm">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Category split: Laptops 42% · Mobile 31% · Audio 27%</span>
+            </footer>
+          </article>
+        </section>
+
+        <!-- Section C & D: Recent Claims + Service Center Performance -->
+        <section class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
+          <!-- C. Recent Claims -->
+          <div class="xl:col-span-7 flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Recent Claims</h2>
+              <a href="#claims-queue" data-design-text-token="label-md" class="font-label text-label-md text-secondary hover:text-on-surface transition-colors duration-state-change">Open review queue</a>
+            </div>
+            <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="bg-surface-card border border-outline rounded-md overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead class="bg-surface-sidebar border-b border-outline">
+                    <tr>
+                      <th scope="col" class="px-gutter-sm py-gutter-sm"><span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Claim ID</span></th>
+                      <th scope="col" class="px-gutter-sm py-gutter-sm"><span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Customer</span></th>
+                      <th scope="col" class="px-gutter-sm py-gutter-sm"><span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Product</span></th>
+                      <th scope="col" class="px-gutter-sm py-gutter-sm"><span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Status</span></th>
+                      <th scope="col" class="px-gutter-sm py-gutter-sm text-right"><span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Action</span></th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-outline-subtle">
+                    <tr class="hover:bg-surface-elevated/50 transition-colors duration-state-change">
+                      <td class="px-gutter-sm py-gutter-sm"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary tabular-nums">CB-2026-000123</span></td>
+                      <td class="px-gutter-sm py-gutter-sm"><span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Alex Morgan</span></td>
+                      <td class="px-gutter-sm py-gutter-sm"><span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">NovaBook Pro 15</span></td>
+                      <td class="px-gutter-sm py-gutter-sm">
+                        <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container">Under Review</span>
+                      </td>
+                      <td class="px-gutter-sm py-gutter-sm text-right">
+                        <button type="button" class="px-gutter-sm py-1 rounded text-secondary hover:bg-surface-elevated cursor-pointer"><span data-design-text-token="label-md" class="font-label text-label-md">Review</span></button>
+                      </td>
+                    </tr>
+                    <tr class="hover:bg-surface-elevated/50 transition-colors duration-state-change">
+                      <td class="px-gutter-sm py-gutter-sm"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary tabular-nums">CB-2026-000121</span></td>
+                      <td class="px-gutter-sm py-gutter-sm"><span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Priya Nair</span></td>
+                      <td class="px-gutter-sm py-gutter-sm"><span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">NovaPhone X</span></td>
+                      <td class="px-gutter-sm py-gutter-sm">
+                        <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-success-container text-on-success-container">Approved</span>
+                      </td>
+                      <td class="px-gutter-sm py-gutter-sm text-right">
+                        <button type="button" class="px-gutter-sm py-1 rounded text-secondary hover:bg-surface-elevated cursor-pointer"><span data-design-text-token="label-md" class="font-label text-label-md">View</span></button>
+                      </td>
+                    </tr>
+                    <tr class="hover:bg-surface-elevated/50 transition-colors duration-state-change">
+                      <td class="px-gutter-sm py-gutter-sm"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary tabular-nums">CB-2026-000118</span></td>
+                      <td class="px-gutter-sm py-gutter-sm"><span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Marcus Chen</span></td>
+                      <td class="px-gutter-sm py-gutter-sm"><span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">NovaTab Air</span></td>
+                      <td class="px-gutter-sm py-gutter-sm">
+                        <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-primary-container text-on-primary-container">Repairing</span>
+                      </td>
+                      <td class="px-gutter-sm py-gutter-sm text-right">
+                        <button type="button" class="px-gutter-sm py-1 rounded text-secondary hover:bg-surface-elevated cursor-pointer"><span data-design-text-token="label-md" class="font-label text-label-md">Track</span></button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- D. Service Center Performance -->
+          <div class="xl:col-span-5 flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Service Center Performance</h2>
+              <a href="#service-network" data-design-text-token="label-md" class="font-label text-label-md text-secondary hover:text-on-surface transition-colors duration-state-change">Directory</a>
+            </div>
+            <div class="bg-surface-card border border-outline rounded-md overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead class="bg-surface-sidebar border-b border-outline">
+                    <tr>
+                      <th scope="col" class="px-gutter-md py-gutter-sm"><span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Service Center</span></th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm text-right"><span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Active</span></th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm text-right"><span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Done</span></th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm text-right"><span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Turnaround</span></th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-outline-subtle">
+                    <tr class="hover:bg-surface-elevated/50 transition-colors duration-state-change">
+                      <td class="px-gutter-md py-gutter-sm">
+                        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Apex Repair Hub</p>
+                        <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Seattle, WA</p>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right"><span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface tabular-nums">9</span></td>
+                      <td class="px-gutter-md py-gutter-sm text-right"><span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface tabular-nums">48</span></td>
+                      <td class="px-gutter-md py-gutter-sm text-right"><span data-design-text-token="body-sm" class="font-body text-body-sm text-success tabular-nums">3.4d</span></td>
+                    </tr>
+                    <tr class="hover:bg-surface-elevated/50 transition-colors duration-state-change">
+                      <td class="px-gutter-md py-gutter-sm">
+                        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">MetroTech Service</p>
+                        <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Austin, TX</p>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right"><span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface tabular-nums">7</span></td>
+                      <td class="px-gutter-md py-gutter-sm text-right"><span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface tabular-nums">39</span></td>
+                      <td class="px-gutter-md py-gutter-sm text-right"><span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface tabular-nums">4.1d</span></td>
+                    </tr>
+                    <tr class="hover:bg-surface-elevated/50 transition-colors duration-state-change">
+                      <td class="px-gutter-md py-gutter-sm">
+                        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Northstar Care</p>
+                        <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Chicago, IL</p>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right"><span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface tabular-nums">6</span></td>
+                      <td class="px-gutter-md py-gutter-sm text-right"><span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface tabular-nums">27</span></td>
+                      <td class="px-gutter-md py-gutter-sm text-right"><span data-design-text-token="body-sm" class="font-body text-body-sm text-warning tabular-nums">5.3d</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const sidebar = document.getElementById('app-sidebar');
+    const toggleBtn = document.getElementById('sidebar-toggle');
+    let collapsed = false;
+    toggleBtn?.addEventListener('click', () => {
+      collapsed = !collapsed;
+      sidebar.classList.toggle('w-[250px]', !collapsed);
+      sidebar.classList.toggle('w-[68px]', collapsed);
+      document.querySelectorAll('.sidebar-label').forEach((el) => {
+        el.classList.toggle('hidden', collapsed);
+      });
+    });
+  </script>
+
+
+</body></html>

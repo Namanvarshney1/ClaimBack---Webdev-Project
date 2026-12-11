@@ -1,0 +1,270 @@
+const {
+  ROLES,
+  PRODUCT_STATUSES,
+  BUSINESS_STATUSES,
+  RELATIONSHIP_TYPES,
+  RELATIONSHIP_STATUSES,
+} = require('../../config/constants');
+const {
+  productRepository,
+  businessRepository,
+  relationshipRepository,
+} = require('../../repositories');
+const { sanitizeProduct } = require('../../utils/sanitize');
+const auditLogService = require('../auditLogs/auditLog.service');
+const {
+  ConflictError,
+  NotFoundError,
+  ForbiddenError,
+} = require('../../utils/AppError');
+
+async function enrichProducts(items) {
+  const enriched = [];
+  for (const p of items) {
+    const mfg = await businessRepository.findById(p.manufacturerId);
+    enriched.push(sanitizeProduct(p, mfg));
+  }
+  return enriched;
+}
+
+async function createProduct(manufacturerId, payload) {
+  const existing = await productRepository.findByManufacturerAndModel(
+    manufacturerId,
+    payload.modelNumber
+  );
+  if (existing) {
+    throw new ConflictError('A product with this model number already exists in your catalog', [
+      { field: 'modelNumber', message: 'Model number must be unique within your catalog' },
+    ]);
+  }
+
+  const product = await productRepository.create({
+    ...payload,
+    manufacturerId,
+    serialNumberRules: payload.serialNumberRules || {
+      required: true,
+      uniquenessScope: 'manufacturer_product',
+      pattern: '',
+      exampleFormat: '',
+    },
+  });
+
+  const mfg = await businessRepository.findById(manufacturerId);
+  await auditLogService.recordAudit({
+    businessId: manufacturerId,
+    actorRole: ROLES.MANUFACTURER,
+    action: 'PRODUCT_CREATED',
+    entityType: 'Product',
+    entityId: product.id,
+    description: `Created product ${product.name} (${product.modelNumber})`,
+    after: { name: product.name, modelNumber: product.modelNumber, status: product.status },
+  });
+  return sanitizeProduct(product, mfg);
+}
+
+async function getAuthorizedManufacturerIdsForRetailer(retailerBusinessId) {
+  const rels = await relationshipRepository.findByBusinessId(retailerBusinessId);
+  return rels
+    .filter(
+      (r) =>
+        r.targetBusinessId === retailerBusinessId &&
+        r.relationshipType === RELATIONSHIP_TYPES.MANUFACTURER_TO_RETAILER &&
+        r.status === RELATIONSHIP_STATUSES.ACTIVE
+    )
+    .map((r) => r.sourceBusinessId);
+}
+
+async function listProducts(actor, tenant, query) {
+  const filters = {
+    search: query.search,
+    category: query.category,
+    status: query.status,
+    page: query.page,
+    limit: query.limit,
+  };
+
+  if (actor.role === ROLES.MANUFACTURER) {
+    if (!tenant?.businessId) {
+      throw new ForbiddenError('Active manufacturer workspace membership is required');
+    }
+    // Enforce strict tenant isolation — ignore any query.manufacturerId
+    filters.manufacturerId = tenant.businessId;
+  } else if (actor.role === ROLES.RETAILER) {
+    if (!tenant?.businessId) {
+      throw new ForbiddenError('Active retailer workspace membership is required');
+    }
+    const authorizedMfgIds = await getAuthorizedManufacturerIdsForRetailer(tenant.businessId);
+    if (authorizedMfgIds.length === 0) {
+      return {
+        products: [],
+        pagination: { total: 0, page: query.page, limit: query.limit, totalPages: 1 },
+      };
+    }
+    filters.manufacturerIds = authorizedMfgIds;
+    filters.status = PRODUCT_STATUSES.ACTIVE;
+    filters.visibleOnly = true;
+  } else if (actor.role === ROLES.CUSTOMER) {
+    filters.status = PRODUCT_STATUSES.ACTIVE;
+    filters.visibleOnly = true;
+    if (query.manufacturerId) {
+      filters.manufacturerId = query.manufacturerId;
+    }
+  } else if (actor.role === ROLES.SUPER_ADMIN) {
+    if (query.manufacturerId) {
+      filters.manufacturerId = query.manufacturerId;
+    }
+  } else {
+    throw new ForbiddenError('Your role does not have access to the product catalog');
+  }
+
+  const result = await productRepository.list(filters);
+  const products = await enrichProducts(result.items);
+
+  return {
+    products,
+    pagination: {
+      total: result.total,
+      page: result.page,
+      limit: result.limit,
+      totalPages: Math.max(1, Math.ceil(result.total / result.limit)),
+    },
+  };
+}
+
+async function getProductById(actor, tenant, productId) {
+  const product = await productRepository.findById(productId);
+  if (!product) {
+    throw new NotFoundError('Product not found');
+  }
+
+  if (actor.role === ROLES.MANUFACTURER) {
+    if (product.manufacturerId !== tenant?.businessId) {
+      throw new ForbiddenError('You do not have access to another manufacturer’s product');
+    }
+  } else if (actor.role === ROLES.RETAILER) {
+    const authorizedMfgIds = await getAuthorizedManufacturerIdsForRetailer(tenant?.businessId);
+    if (
+      !authorizedMfgIds.includes(product.manufacturerId) ||
+      product.status !== PRODUCT_STATUSES.ACTIVE ||
+      product.isVisible === false
+    ) {
+      throw new ForbiddenError('Product is not authorized for your retailer workspace');
+    }
+  } else if (actor.role === ROLES.CUSTOMER) {
+    if (product.status !== PRODUCT_STATUSES.ACTIVE || product.isVisible === false) {
+      throw new ForbiddenError('This product is currently unavailable');
+    }
+  } else if (actor.role !== ROLES.SUPER_ADMIN) {
+    throw new ForbiddenError('Insufficient permissions to view this product');
+  }
+
+  const mfg = await businessRepository.findById(product.manufacturerId);
+  return sanitizeProduct(product, mfg);
+}
+
+async function updateProduct(manufacturerId, productId, payload) {
+  const product = await productRepository.findById(productId);
+  if (!product) {
+    throw new NotFoundError('Product not found');
+  }
+
+  if (product.manufacturerId !== manufacturerId) {
+    throw new ForbiddenError('You cannot modify another manufacturer’s product');
+  }
+
+  if (payload.modelNumber) {
+    const existing = await productRepository.findByManufacturerAndModel(
+      manufacturerId,
+      payload.modelNumber
+    );
+    if (existing && existing.id !== productId) {
+      throw new ConflictError('Model number already exists in your catalog', [
+        { field: 'modelNumber', message: 'Model number must be unique within your catalog' },
+      ]);
+    }
+  }
+
+  const beforeSnapshot = { name: product.name, status: product.status };
+
+  const updates = { ...payload };
+  if (payload.serialNumberRules) {
+    updates.serialNumberRules = {
+      ...product.serialNumberRules,
+      ...payload.serialNumberRules,
+    };
+  }
+
+  const updated = await productRepository.updateById(productId, updates);
+  const mfg = await businessRepository.findById(manufacturerId);
+  await auditLogService.recordAudit({
+    businessId: manufacturerId,
+    actorRole: ROLES.MANUFACTURER,
+    action: 'PRODUCT_UPDATED',
+    entityType: 'Product',
+    entityId: updated.id,
+    description: `Updated product ${updated.name} (${updated.modelNumber})`,
+    before: beforeSnapshot,
+    after: { name: updated.name, status: updated.status },
+  });
+  return sanitizeProduct(updated, mfg);
+}
+
+async function updateProductStatus(manufacturerId, productId, { status }) {
+  const product = await productRepository.findById(productId);
+  if (!product) {
+    throw new NotFoundError('Product not found');
+  }
+  if (product.manufacturerId !== manufacturerId) {
+    throw new ForbiddenError('You cannot update another manufacturer’s product status');
+  }
+
+  const beforeSnapshot = { status: product.status };
+  const updated = await productRepository.updateById(productId, { status });
+  const mfg = await businessRepository.findById(manufacturerId);
+  await auditLogService.recordAudit({
+    businessId: manufacturerId,
+    actorRole: ROLES.MANUFACTURER,
+    action: 'PRODUCT_STATUS_UPDATED',
+    entityType: 'Product',
+    entityId: updated.id,
+    description: `Product ${updated.name} status changed to ${status}`,
+    before: beforeSnapshot,
+    after: { status },
+  });
+  return sanitizeProduct(updated, mfg);
+}
+
+async function getAuthorizedRetailersForProduct(productId) {
+  const product = await productRepository.findById(productId);
+  if (!product) {
+    throw new NotFoundError('Product not found');
+  }
+  const rels = await relationshipRepository.findByBusinessId(product.manufacturerId);
+  const retailers = [];
+  for (const r of rels) {
+    if (
+      r.sourceBusinessId === product.manufacturerId &&
+      r.relationshipType === RELATIONSHIP_TYPES.MANUFACTURER_TO_RETAILER &&
+      r.status === RELATIONSHIP_STATUSES.ACTIVE
+    ) {
+      const biz = await businessRepository.findById(r.targetBusinessId);
+      if (biz && biz.status === BUSINESS_STATUSES.ACTIVE) {
+        retailers.push({
+          id: biz.id,
+          name: biz.name,
+          country: biz.country || '',
+        });
+      }
+    }
+  }
+  return retailers;
+}
+
+module.exports = {
+  createProduct,
+  listProducts,
+  getProductById,
+  updateProduct,
+  updateProductStatus,
+  getAuthorizedRetailersForProduct,
+};

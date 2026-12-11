@@ -1,0 +1,1213 @@
+openapi: 3.0.3
+info:
+  title: ClaimBack API
+  version: 1.0.0
+  description: |
+    ClaimBack — Multi-tenant Warranty & Product Claim Management SaaS Platform.
+    Parts 1–4 implemented over modular Express services and repository abstractions.
+    Current runtime persists in-memory (`MONGODB_ENABLED=false`, `DATA_STORE=memory`); Mongoose schemas and indexes are prepared for manual MongoDB cutover.
+servers:
+  - url: http://localhost:5000/api/v1
+    description: Local Development Server
+tags:
+  - name: Health
+  - name: Auth
+  - name: Users
+  - name: Businesses
+  - name: Products
+  - name: Warranties
+  - name: Registrations
+  - name: Files
+  - name: Public
+  - name: Claims
+  - name: ServiceRequests
+  - name: Notifications
+  - name: Analytics
+  - name: AuditLogs
+  - name: ScheduledJobs
+  - name: Exports
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    BusinessTenantHeader:
+      name: X-Business-Id
+      in: header
+      required: false
+      schema:
+        type: string
+      description: Optional active business workspace ID for multi-business members; strictly validated against authenticated user's active memberships.
+    DatePresetParam:
+      name: preset
+      in: query
+      schema:
+        type: string
+        enum: [today, 7d, 30d, 90d, this_month, previous_month, custom, all]
+      description: UTC date preset. When `custom`, both `fromDate` and `toDate` (`YYYY-MM-DD`) are required.
+    FromDateParam:
+      name: fromDate
+      in: query
+      schema:
+        type: string
+        format: date
+    ToDateParam:
+      name: toDate
+      in: query
+      schema:
+        type: string
+        format: date
+  schemas:
+    SuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+    ErrorEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    Pagination:
+      type: object
+      properties:
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalPages:
+          type: integer
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      tags: [Health]
+      security: []
+      summary: API health & active datastore status
+      responses:
+        '200':
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+  /auth/register:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Register a new customer account (public self-registration is customer-only)
+      responses:
+        '201':
+          description: Account created with access token and HttpOnly refresh cookie
+        '400':
+          description: Validation error
+        '409':
+          description: Duplicate email
+  /auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Authenticate user and issue JWT + rotated refresh cookie
+      responses:
+        '200':
+          description: Authenticated
+        '401':
+          description: Invalid credentials
+        '403':
+          description: Account suspended or deactivated
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke refresh token session and clear cookie
+      responses:
+        '200':
+          description: Logged out
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Rotate HttpOnly refresh token cookie and issue new access token
+      responses:
+        '200':
+          description: Token refreshed
+        '401':
+          description: Missing, invalid, or revoked refresh token
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Request password reset token foundation
+      responses:
+        '200':
+          description: Generic success message (non-enumerating)
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Complete password reset using reset token
+      responses:
+        '200':
+          description: Password reset
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Return current user profile and active business memberships
+      responses:
+        '200':
+          description: Authenticated user context
+  /auth/change-password:
+    patch:
+      tags: [Auth]
+      summary: Change current user password and revoke prior refresh sessions
+      responses:
+        '200':
+          description: Password updated
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Retrieve current user profile
+      responses:
+        '200':
+          description: User profile
+    patch:
+      tags: [Users]
+      summary: Update current user profile (`fullName`, `phone`, `address`)
+      responses:
+        '200':
+          description: Profile updated
+  /users:
+    get:
+      tags: [Users]
+      summary: List platform users (Super Admin only)
+      responses:
+        '200':
+          description: Paginated user list
+        '403':
+          description: Forbidden
+  /users/{id}:
+    get:
+      tags: [Users]
+      summary: Get user by ID (self or Super Admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User detail
+  /users/{id}/status:
+    patch:
+      tags: [Users]
+      summary: Update user account status (Super Admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Account status updated
+  /businesses/register:
+    post:
+      tags: [Businesses]
+      summary: Register a business workspace (Super Admin or authorized business setup)
+      responses:
+        '201':
+          description: Business and owner membership created
+  /businesses:
+    get:
+      tags: [Businesses]
+      summary: List businesses (Super Admin platform list or scoped partners)
+      responses:
+        '200':
+          description: Businesses list
+  /businesses/{id}:
+    get:
+      tags: [Businesses]
+      summary: Retrieve authorized business profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Business details
+    patch:
+      tags: [Businesses]
+      summary: Update authorized business profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Business updated
+  /businesses/{id}/status:
+    patch:
+      tags: [Businesses]
+      summary: Update business status (Super Admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Status updated
+  /businesses/{id}/memberships:
+    get:
+      tags: [Businesses]
+      summary: List members for an authorized business
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Memberships list
+  /businesses/{id}/invitations:
+    get:
+      tags: [Businesses]
+      summary: List invitations for an authorized business
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Invitations list
+    post:
+      tags: [Businesses]
+      summary: Create workspace member invitation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Invitation created
+  /businesses/{id}/relationships:
+    get:
+      tags: [Businesses]
+      summary: List authorized business relationships
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Relationships list
+    post:
+      tags: [Businesses]
+      summary: Create a Manufacturer–Retailer or Manufacturer–Service Center relationship
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Relationship created
+  /invitations/accept:
+    post:
+      tags: [Businesses]
+      summary: Accept a business workspace invitation
+      responses:
+        '200':
+          description: Membership activated
+  /memberships/{id}:
+    patch:
+      tags: [Businesses]
+      summary: Update membership role/permissions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Membership updated
+    delete:
+      tags: [Businesses]
+      summary: Revoke a business membership
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Membership revoked
+  /relationships/{id}:
+    patch:
+      tags: [Businesses]
+      summary: Update relationship status (`Active`, `Suspended`, etc.)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Relationship updated
+  /products:
+    post:
+      tags: [Products]
+      summary: Create product model (Manufacturer tenant-scoped)
+      parameters:
+        - $ref: '#/components/parameters/BusinessTenantHeader'
+      responses:
+        '201':
+          description: Product created
+    get:
+      tags: [Products]
+      summary: List products scoped to manufacturer tenant
+      parameters:
+        - $ref: '#/components/parameters/BusinessTenantHeader'
+      responses:
+        '200':
+          description: Paginated product list
+  /products/catalog:
+    get:
+      tags: [Products]
+      summary: Browse eligible active products for customer registration or authorized retailer catalog
+      responses:
+        '200':
+          description: Product catalog list
+  /products/catalog/{id}:
+    get:
+      tags: [Products]
+      summary: View public/eligible product details with active warranty policy summary
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Product detail
+  /products/{id}:
+    get:
+      tags: [Products]
+      summary: View manufacturer product detail (tenant-isolated)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Product detail
+    patch:
+      tags: [Products]
+      summary: Update product model attributes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Product updated
+  /products/{id}/status:
+    patch:
+      tags: [Products]
+      summary: Update product lifecycle status (`Active`, `Inactive`, `Discontinued`)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Product status updated
+  /warranties/policies:
+    post:
+      tags: [Warranties]
+      summary: Create versioned warranty policy (Manufacturer tenant-scoped)
+      responses:
+        '201':
+          description: Policy created
+    get:
+      tags: [Warranties]
+      summary: List warranty policies for authorized manufacturer
+      responses:
+        '200':
+          description: Policy list
+  /warranties/policies/{id}:
+    get:
+      tags: [Warranties]
+      summary: View policy details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Policy details
+    patch:
+      tags: [Warranties]
+      summary: Update policy (creates new policy version preserving prior registration snapshots)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Policy version updated
+  /warranties/policies/{id}/status:
+    patch:
+      tags: [Warranties]
+      summary: Activate, deactivate, or retire a warranty policy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Policy status updated
+  /warranties/eligibility-check:
+    post:
+      tags: [Warranties]
+      summary: Evaluate product & warranty coverage eligibility
+      responses:
+        '200':
+          description: Eligibility result (`Eligible`, `Not Eligible`, `Requires Manual Review`)
+  /registrations:
+    post:
+      tags: [Registrations]
+      summary: Register purchased product (Customer self-owned or authorized retailer)
+      responses:
+        '201':
+          description: Registration submitted (`Pending Verification`)
+    get:
+      tags: [Registrations]
+      summary: List registrations scoped to manufacturer, retailer, or Super Admin
+      responses:
+        '200':
+          description: Paginated registrations
+  /registrations/my-products:
+    get:
+      tags: [Registrations]
+      summary: List authenticated customer's registered products
+      responses:
+        '200':
+          description: Customer registered products
+  /registrations/{id}:
+    get:
+      tags: [Registrations]
+      summary: Retrieve registration details (strict customer/tenant ownership)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Registration details
+    patch:
+      tags: [Registrations]
+      summary: Update or resubmit registration details when permitted
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Registration updated
+  /registrations/{id}/verify:
+    post:
+      tags: [Registrations]
+      summary: Verify or reject purchase registration (Manufacturer or authorized Retailer)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Verification recorded; activates warranty and issues Digital Warranty Pass
+  /registrations/{id}/request-correction:
+    post:
+      tags: [Registrations]
+      summary: Request invoice or serial correction from customer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Correction requested
+  /registrations/{id}/warranty-pass:
+    get:
+      tags: [Registrations]
+      summary: Retrieve Digital Warranty Pass & QR verification payload
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Digital warranty pass
+  /public/warranty/{token}:
+    get:
+      tags: [Public]
+      security: []
+      summary: Public privacy-safe QR warranty verification
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Privacy-safe warranty validity details (no PII, passwords, or private invoice URLs)
+        '404':
+          description: Invalid or unavailable verification reference
+  /files/invoices:
+    post:
+      tags: [Files]
+      summary: Upload purchase invoice (`PDF`, `JPG`, `PNG` up to storage limits)
+      responses:
+        '201':
+          description: Invoice stored with safe reference identifier
+  /files/evidence:
+    post:
+      tags: [Files]
+      summary: Upload claim/inspection supporting evidence
+      responses:
+        '201':
+          description: Evidence stored
+  /files/{id}:
+    get:
+      tags: [Files]
+      summary: Authorized private file retrieval (no public unauthenticated access)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Binary file stream
+        '403':
+          description: Unauthorized access
+    delete:
+      tags: [Files]
+      summary: Authorized deletion of unattached temporary file
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: File deleted
+  /claims:
+    post:
+      tags: [Claims]
+      summary: Submit warranty claim for verified owned product (`CB-YYYY-XXXXXX`)
+      responses:
+        '201':
+          description: Claim created in `Submitted` state with backend eligibility assessment
+    get:
+      tags: [Claims]
+      summary: List claims scoped to authorized Manufacturer, Retailer, Service Center, or Super Admin
+      responses:
+        '200':
+          description: Paginated claims
+  /claims/my-claims:
+    get:
+      tags: [Claims]
+      summary: List authenticated customer's claims
+      responses:
+        '200':
+          description: Customer claims
+  /claims/{id}:
+    get:
+      tags: [Claims]
+      summary: Retrieve claim details (tenant/ownership/assigned service center checked)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Claim details
+  /claims/{id}/status:
+    patch:
+      tags: [Claims]
+      summary: Controlled state-machine status update (blocks service workflow bypasses)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Claim transitioned
+        '400':
+          description: Invalid transition or missing service report prerequisite
+  /claims/{id}/review:
+    post:
+      tags: [Claims]
+      summary: Manufacturer decision (`Under Review`, `Approved`, `Rejected` with reason, `On Hold`)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Decision recorded
+  /claims/{id}/request-information:
+    post:
+      tags: [Claims]
+      summary: Request additional details/evidence from customer (`More Information Required`)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request recorded and customer notified
+  /claims/{id}/respond:
+    post:
+      tags: [Claims]
+      summary: Customer response with notes and supporting evidence
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Response recorded and returned to review
+  /claims/{id}/cancel:
+    post:
+      tags: [Claims]
+      summary: Customer cancellation when operational stage allows
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Claim cancelled
+        '409':
+          description: Blocked during active service operation
+  /claims/{id}/activities:
+    get:
+      tags: [Claims]
+      summary: Chronological append-only claim activity timeline
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ordered activity list
+  /claims/{id}/assign-service-center:
+    post:
+      tags: [ServiceRequests]
+      summary: Assign approved claim to an active partnered service center
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: ServiceRequest created and claim set to `Service Assigned`
+  /service-requests:
+    get:
+      tags: [ServiceRequests]
+      summary: List service requests (strictly isolated to Service Center / Manufacturer / Super Admin)
+      responses:
+        '200':
+          description: Service requests list
+  /service-requests/{id}:
+    get:
+      tags: [ServiceRequests]
+      summary: Retrieve service request details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Service request details
+  /service-requests/{id}/accept:
+    post:
+      tags: [ServiceRequests]
+      summary: Service Center accepts assignment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Assignment accepted
+  /service-requests/{id}/decline:
+    post:
+      tags: [ServiceRequests]
+      summary: Service Center declines assignment with mandatory reason (atomically checks Claim rollback)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Assignment declined and claim returned to `Approved`
+  /service-requests/{id}/inspection:
+    post:
+      tags: [ServiceRequests]
+      summary: Record inspection diagnosis, condition, and findings
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Inspection saved
+  /service-requests/{id}/status:
+    patch:
+      tags: [ServiceRequests]
+      summary: Update repair workflow status (`Awaiting Parts`, `Repair In Progress`, etc.)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Repair status updated
+  /service-requests/{id}/report:
+    post:
+      tags: [ServiceRequests]
+      summary: Submit final service report (sets claim awaiting manufacturer confirmation when required)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Final service report recorded
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List user notifications
+      responses:
+        '200':
+          description: Notifications list
+  /notifications/unread-count:
+    get:
+      tags: [Notifications]
+      summary: Get unread notification count
+      responses:
+        '200':
+          description: Unread count
+  /notifications/read-all:
+    patch:
+      tags: [Notifications]
+      summary: Mark all notifications read
+      responses:
+        '200':
+          description: Updated
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark single notification read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Updated
+  /notifications/preferences:
+    get:
+      tags: [Notifications]
+      summary: Retrieve notification & warranty expiry reminder preferences
+      responses:
+        '200':
+          description: Preferences object
+    patch:
+      tags: [Notifications]
+      summary: Update notification preferences (audited)
+      responses:
+        '200':
+          description: Preferences saved
+  /analytics/overview:
+    get:
+      tags: [Analytics]
+      summary: Role-scoped live overview KPIs and breakdowns
+      parameters:
+        - $ref: '#/components/parameters/BusinessTenantHeader'
+        - $ref: '#/components/parameters/DatePresetParam'
+        - $ref: '#/components/parameters/FromDateParam'
+        - $ref: '#/components/parameters/ToDateParam'
+        - name: granularity
+          in: query
+          schema:
+            type: string
+            enum: [day, month]
+      responses:
+        '200':
+          description: Role-appropriate overview payload
+        '422':
+          description: Invalid custom date range or ordering
+  /analytics/trends:
+    get:
+      tags: [Analytics]
+      summary: Time-bucketed UTC registration, claim, and service trends
+      parameters:
+        - $ref: '#/components/parameters/DatePresetParam'
+        - $ref: '#/components/parameters/FromDateParam'
+        - $ref: '#/components/parameters/ToDateParam'
+        - name: granularity
+          in: query
+          schema:
+            type: string
+            enum: [day, month]
+      responses:
+        '200':
+          description: Trend buckets
+  /analytics/claims:
+    get:
+      tags: [Analytics]
+      summary: Role-scoped claim aggregations and resolution metrics
+      responses:
+        '200':
+          description: Claim analytics
+  /analytics/registrations:
+    get:
+      tags: [Analytics]
+      summary: Role-scoped registration and warranty analytics
+      responses:
+        '200':
+          description: Registration analytics
+  /analytics/services:
+    get:
+      tags: [Analytics]
+      summary: Role-scoped service request turnaround and repair status analytics
+      responses:
+        '200':
+          description: Service analytics
+  /analytics/businesses:
+    get:
+      tags: [Analytics]
+      summary: Platform business counts by type and status (Super Admin only)
+      responses:
+        '200':
+          description: Business breakdown
+        '403':
+          description: Forbidden
+  /analytics/customer:
+    get:
+      tags: [Analytics]
+      summary: Explicit Customer analytics endpoint
+      responses:
+        '200':
+          description: Customer analytics
+  /analytics/manufacturer:
+    get:
+      tags: [Analytics]
+      summary: Explicit Manufacturer tenant analytics endpoint
+      responses:
+        '200':
+          description: Manufacturer analytics
+  /analytics/retailer:
+    get:
+      tags: [Analytics]
+      summary: Explicit Retailer tenant analytics endpoint
+      responses:
+        '200':
+          description: Retailer analytics
+  /analytics/service-center:
+    get:
+      tags: [Analytics]
+      summary: Explicit Service Center tenant analytics endpoint
+      responses:
+        '200':
+          description: Service Center analytics
+  /analytics/platform:
+    get:
+      tags: [Analytics]
+      summary: Explicit Super Admin platform analytics endpoint
+      responses:
+        '200':
+          description: Platform analytics
+  /audit-logs:
+    get:
+      tags: [AuditLogs]
+      summary: Read-only immutable audit log listing (Super Admin global; Business roles tenant-scoped; Customers forbidden)
+      parameters:
+        - $ref: '#/components/parameters/BusinessTenantHeader'
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: entityType
+          in: query
+          schema:
+            type: string
+        - name: actorId
+          in: query
+          schema:
+            type: string
+        - name: businessId
+          in: query
+          schema:
+            type: string
+        - $ref: '#/components/parameters/FromDateParam'
+        - $ref: '#/components/parameters/ToDateParam'
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Paginated audit entries
+        '403':
+          description: Customers denied or unauthorized tenant access
+  /audit-logs/{id}:
+    get:
+      tags: [AuditLogs]
+      summary: Inspect single audit log entry (tenant-checked)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Audit entry
+        '403':
+          description: Cross-tenant read blocked
+  /admin/scheduled-jobs:
+    get:
+      tags: [ScheduledJobs]
+      summary: List configured background jobs (Super Admin only)
+      responses:
+        '200':
+          description: Scheduled jobs list
+  /admin/scheduled-jobs/{id}:
+    get:
+      tags: [ScheduledJobs]
+      summary: View scheduled job details and reminder configuration (Super Admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Job metadata
+  /admin/scheduled-jobs/{id}/run:
+    post:
+      tags: [ScheduledJobs]
+      summary: Manually trigger job batch execution (supports optional `simulationDate` ISO timestamp for deterministic verification)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                simulationDate:
+                  type: string
+                  format: date-time
+      responses:
+        '200':
+          description: Execution summary (`processedCount`, `sentCount`, `skippedCount`, `failedCount`)
+        '409':
+          description: Job already executing (overlap lock active)
+  /admin/scheduled-jobs/{id}/config:
+    patch:
+      tags: [ScheduledJobs]
+      summary: Update job enablement, polling interval, batch size, or warranty reminder windows
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+                intervalMs:
+                  type: integer
+                batchSize:
+                  type: integer
+                reminderWindows:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        '200':
+          description: Updated job configuration
+  /exports/{resource}:
+    get:
+      tags: [Exports]
+      summary: Stream role- & tenant-scoped CSV export with formula-injection neutralization
+      parameters:
+        - name: resource
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - products
+              - policies
+              - registrations
+              - verifications
+              - claims
+              - service-requests
+              - audit-logs
+              - analytics
+        - $ref: '#/components/parameters/BusinessTenantHeader'
+        - $ref: '#/components/parameters/DatePresetParam'
+        - $ref: '#/components/parameters/FromDateParam'
+        - $ref: '#/components/parameters/ToDateParam'
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: fields
+          in: query
+          schema:
+            type: string
+          description: Optional comma-separated subset of allowlisted columns for the requested resource
+      responses:
+        '200':
+          description: Streaming `text/csv` attachment with `Content-Disposition` filename
+          content:
+            text/csv:
+              schema:
+                type: string
+        '422':
+          description: Invalid resource, date range, or unpermitted export field requested
+        '403':
+          description: Role not authorized for requested export resource
+        '429':
+          description: Export rate limit exceeded

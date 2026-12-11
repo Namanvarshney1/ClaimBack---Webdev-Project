@@ -1,0 +1,253 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — ClaimBack</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#789477',
+        'on-primary': '#08200C',
+        'primary-hover': '#88A487',
+        'primary-container': '#223125',
+        'on-primary-container': '#A8B9A1',
+        'secondary': '#A8B9A1',
+        'on-secondary': '#121613',
+        'surface': '#121613',
+        'on-surface': '#E8EDE5',
+        'on-surface-muted': '#A0AAA0',
+        'surface-sidebar': '#171E19',
+        'on-surface-sidebar': '#E8EDE5',
+        'surface-card': '#202A23',
+        'on-surface-card': '#E8EDE5',
+        'surface-elevated': '#26372B',
+        'on-surface-elevated': '#E8EDE5',
+        'outline': '#354138',
+        'outline-subtle': '#28332B',
+        'accent': '#C29A64',
+        'on-accent': '#121613',
+        'success': '#8BAE88',
+        'on-success': '#08200C',
+        'success-container': '#1C2E1E',
+        'on-success-container': '#8BAE88',
+        'warning': '#C29A64',
+        'on-warning': '#121613',
+        'warning-container': '#2E2619',
+        'on-warning-container': '#C29A64',
+        'error': '#C97870',
+        'on-error': '#121613',
+        'error-container': '#2E1D1B',
+        'on-error-container': '#C97870',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@350,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] grid grid-cols-1 lg:grid-cols-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Brand & Trust Column -->
+    <aside class="lg:col-span-5 bg-surface-sidebar border-b lg:border-b-0 lg:border-r border-outline p-gutter-lg lg:p-gutter-xl flex flex-col justify-between gap-gutter-xl">
+      <div class="flex items-center gap-gutter-sm">
+        <div class="w-9 h-9 rounded bg-primary-container border border-outline flex items-center justify-center text-secondary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">verified_user</span>
+        </div>
+        <div>
+          <span data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface block">ClaimBack</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted block">Track. Claim. Relax.</span>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-gutter-lg max-w-md my-auto py-gutter-lg">
+        <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full bg-primary-container border border-outline w-fit">
+          <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-primary-container">Multi-Tenant Warranty Platform</span>
+        </div>
+        <h1 data-design-text-token="display-lg" class="font-display text-display-lg-mobile lg:text-display-lg text-on-surface text-balance">
+          One verified ledger for every product warranty.
+        </h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted text-pretty">
+          Connect customers, manufacturers, retailers, and authorized service centers with transparent claim tracking and digital warranty verification.
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md pt-gutter-md border-t border-outline-subtle">
+          <div class="bg-surface-card border border-outline rounded p-gutter-md">
+            <p data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface tabular-nums">99.98%</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Verified serial &amp; invoice uptime</p>
+          </div>
+          <div class="bg-surface-card border border-outline rounded p-gutter-md">
+            <p data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface tabular-nums">4.2 days</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Median claim resolution SLA</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between text-on-surface-muted pt-gutter-md border-t border-outline-subtle">
+        <span data-design-text-token="body-sm" class="font-body text-body-sm">SOC 2 Type II · End-to-end encrypted</span>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted">v2.4</span>
+      </div>
+    </aside>
+
+    <!-- Right Sign-In Form Column -->
+    <main class="lg:col-span-7 bg-surface p-gutter-lg lg:p-gutter-xl flex items-center justify-center">
+      <div class="w-full max-w-md bg-surface-card border border-outline rounded-lg p-gutter-lg lg:p-gutter-xl flex flex-col gap-gutter-lg">
+        <header class="flex flex-col gap-gutter-xs">
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Sign in to your account</h2>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted">
+            Access your customer vault or business workspace.
+          </p>
+        </header>
+
+        <form id="login-form" class="flex flex-col gap-gutter-md" novalidate>
+          <!-- Email Field -->
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Email address</span>
+            <div class="relative flex items-center">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-3 pointer-events-none" aria-hidden="true">mail</span>
+              <input id="login-email" type="email" value="alex.morgan@novatech.io" placeholder="you@company.com" inputmode="email" required class="w-full pl-10 pr-gutter-md py-gutter-sm rounded bg-surface border border-outline text-on-surface placeholder-on-surface-muted/60 font-body text-body-md focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors duration-state-change">
+            </div>
+          </label>
+
+          <!-- Password Field -->
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between">
+              <label for="login-password" data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Password</label>
+              <a href="#forgot-password" data-design-text-token="label-md" class="font-label text-label-md text-secondary hover:text-on-surface transition-colors duration-state-change">Forgot password?</a>
+            </div>
+            <div class="relative flex items-center">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-3 pointer-events-none" aria-hidden="true">lock</span>
+              <input id="login-password" type="password" value="••••••••••••" placeholder="Enter your password" autocomplete="current-password" required class="w-full pl-10 pr-10 py-gutter-sm rounded bg-surface border border-outline text-on-surface placeholder-on-surface-muted/60 font-body text-body-md focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors duration-state-change">
+              <button type="button" id="toggle-password" aria-label="Show password" class="absolute right-3 text-on-surface-muted hover:text-on-surface transition-colors duration-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Remember Device -->
+          <div class="flex items-center justify-between pt-gutter-xs">
+            <label class="inline-flex items-center gap-gutter-sm cursor-pointer">
+              <input type="checkbox" checked class="w-4 h-4 rounded-sm bg-surface border-outline text-primary focus:ring-secondary focus:ring-offset-0">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Keep me signed in for 30 days</span>
+            </label>
+          </div>
+
+          <div id="login-feedback" class="hidden rounded p-gutter-sm bg-error-container border border-error/30 text-on-error-container font-body text-body-sm" role="alert"></div>
+
+          <!-- Primary Action -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary transition-colors duration-state-change cursor-pointer">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Sign in</span>
+          </button>
+
+          <div class="relative flex items-center py-gutter-xs">
+            <div class="flex-grow border-t border-outline-subtle"></div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted px-gutter-sm">or continue with</span>
+            <div class="flex-grow border-t border-outline-subtle"></div>
+          </div>
+
+          <!-- Enterprise SSO -->
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded bg-surface-elevated text-on-surface-elevated border border-outline hover:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary transition-colors duration-state-change cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">passkey</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Sign in with Enterprise SSO</span>
+          </button>
+        </form>
+
+        <footer class="pt-gutter-md border-t border-outline-subtle flex items-center justify-center gap-gutter-xs">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">New to ClaimBack?</span>
+          <a href="../auth-register/Registration.html" data-design-text-token="label-md" class="font-label text-label-md text-secondary hover:text-on-surface transition-colors duration-state-change">Create an account</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const toggleBtn = document.getElementById('toggle-password');
+    const pwdInput = document.getElementById('login-password');
+    toggleBtn?.addEventListener('click', () => {
+      const isPassword = pwdInput.type === 'password';
+      pwdInput.type = isPassword ? 'text' : 'password';
+      toggleBtn.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
+      toggleBtn.querySelector('span').textContent = isPassword ? 'visibility_off' : 'visibility';
+    });
+
+    document.getElementById('login-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const feedback = document.getElementById('login-feedback');
+      if (!email || !email.includes('@')) {
+        feedback.textContent = 'Please enter a valid email address to continue.';
+        feedback.classList.remove('hidden');
+        return;
+      }
+      feedback.classList.add('hidden');
+      window.location.href = '../customer-dashboard/CustomerDashboard.html';
+    });
+  </script>
+
+
+</body></html>
