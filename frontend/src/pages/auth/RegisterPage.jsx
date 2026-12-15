@@ -76,6 +76,9 @@ export function RegisterPage() {
     const errors = {};
     if (fullName.trim().length < 2) errors.fullName = 'Full name must be at least 2 characters.';
     if (!email.trim() || !email.includes('@')) errors.email = 'Please provide a valid email address.';
+    if (phone !== '' && !/^\d{10}$/.test(phone)) {
+      errors.phone = 'Phone number must contain exactly 10 numeric digits.';
+    }
     if (passwordScore < 4) {
       errors.password = 'Use at least 10 characters with a mix of letters, numbers, and symbols.';
     }
@@ -96,7 +99,7 @@ export function RegisterPage() {
       const session = await register({
         fullName: fullName.trim(),
         email: email.trim(),
-        phone: phone.trim(),
+        phone,
         password,
       });
       navigate(getDashboardPathForRole(session.user.role), { replace: true });
@@ -268,9 +271,11 @@ export function RegisterPage() {
                 id="reg-phone"
                 label="Phone number (optional)"
                 type="tel"
+                inputMode="numeric"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="+1-555-0100"
+                placeholder="9876543210"
+                helperText="Optional. If provided, enter exactly 10 numeric digits."
                 error={fieldErrors.phone}
               />
 

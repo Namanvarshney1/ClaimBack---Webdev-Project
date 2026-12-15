@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { productsApi } from '../../api/products.api';
 import { warrantiesApi } from '../../api/warranties.api';
 import { filesApi } from '../../api/files.api';
@@ -12,7 +12,7 @@ import { Select } from '../../components/ui/Select';
 import { Button } from '../../components/ui/Button';
 import { Alert } from '../../components/ui/Alert';
 import { Badge } from '../../components/ui/Badge';
-import { ErrorState, LoadingState } from '../../components/ui/States';
+import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States';
 
 const ALLOWED_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png'];
 const MAX_SIZE_BYTES = 5 * 1024 * 1024;
@@ -27,6 +27,8 @@ export function RegisterProductPage() {
   const [selectedProductId, setSelectedProductId] = useState('');
   const [policies, setPolicies] = useState([]);
   const [retailers, setRetailers] = useState([]);
+  const [loadingOptions, setLoadingOptions] = useState(false);
+  const [optionsError, setOptionsError] = useState('');
 
   const [serialNumber, setSerialNumber] = useState('');
   const [purchaseDate, setPurchaseDate] = useState(toIsoDateInput(new Date()));
@@ -43,30 +45,55 @@ export function RegisterProductPage() {
   const selectedProduct = products.find((p) => p.id === selectedProductId) || null;
   const selectedPolicy = policies.find((p) => p.id === warrantyPolicyId) || null;
 
-  useEffect(() => {
-    async function loadCatalog() {
-      setLoadingProducts(true);
-      setLoadError('');
-      try {
-        const res = await productsApi.list({ limit: 100 });
-        const list = res.data?.products || [];
-        setProducts(list);
-        if (list.length > 0) {
-          setSelectedProductId(list[0].id);
-        }
-      } catch (err) {
-        setLoadError(err.message || 'Unable to load eligible products.');
-      } finally {
-        setLoadingProducts(false);
-      }
+  const loadCatalog = useCallback(async () => {
+    setLoadingProducts(true);
+    setLoadError('');
+    try {
+      const aggregated = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const res = await productsApi.list({ page, limit: 100 });
+        const batch = res.data?.products || [];
+        aggregated.push(...batch);
+        totalPages = res.data?.pagination?.totalPages || 1;
+        page += 1;
+      } while (page <= totalPages);
+
+      setProducts(aggregated);
+      setSelectedProductId((prev) => {
+        if (prev && aggregated.some((p) => p.id === prev)) return prev;
+        return aggregated[0]?.id || '';
+      });
+    } catch (err) {
+      setLoadError(err.message || 'Unable to load eligible products.');
+    } finally {
+      setLoadingProducts(false);
     }
-    loadCatalog();
   }, []);
 
   useEffect(() => {
-    if (!selectedProductId) return;
+    loadCatalog();
+  }, [loadCatalog]);
+
+  useEffect(() => {
+    if (!selectedProductId) {
+      setPolicies([]);
+      setRetailers([]);
+      setWarrantyPolicyId('');
+      setRetailerId('');
+      setOptionsError('');
+      return;
+    }
+
     let active = true;
     async function loadProductOptions() {
+      setLoadingOptions(true);
+      setOptionsError('');
+      setPolicies([]);
+      setRetailers([]);
+      setWarrantyPolicyId('');
+      setRetailerId('');
       try {
         const [polRes, retRes] = await Promise.all([
           warrantiesApi.listPolicies({ productId: selectedProductId }),
@@ -77,11 +104,20 @@ export function RegisterProductPage() {
         setPolicies(polList);
         setWarrantyPolicyId(polList[0]?.id || '');
         setRetailers(retRes.data?.retailers || []);
-        setRetailerId('');
-      } catch {
+      } catch (err) {
         if (active) {
           setPolicies([]);
           setRetailers([]);
+          setWarrantyPolicyId('');
+          setOptionsError(
+            err.errors?.[0]?.message ||
+              err.message ||
+              'Unable to load applicable warranty policies for the selected product.'
+          );
+        }
+      } finally {
+        if (active) {
+          setLoadingOptions(false);
         }
       }
     }
@@ -168,9 +204,29 @@ export function RegisterProductPage() {
       </section>
 
       {loadingProducts && <LoadingState label="Loading eligible product catalog..." />}
-      {loadError && <ErrorState message={loadError} />}
+      {loadError && <ErrorState message={loadError} onRetry={loadCatalog} />}
 
-      {!loadingProducts && !loadError && (
+      {!loadingProducts && !loadError && products.length === 0 && (
+        <Card>
+          <EmptyState
+            icon="inventory_2"
+            title="No eligible products available"
+            description="No active, customer-visible manufacturer products are currently available for registration. Please check back once a manufacturer publishes eligible catalog models."
+            action={
+              <div className="flex flex-wrap gap-gutter-sm justify-center">
+                <Button variant="secondary" onClick={loadCatalog}>
+                  Refresh Catalog
+                </Button>
+                <Link to="/customer/products">
+                  <Button variant="outline">Back to My Products</Button>
+                </Link>
+              </div>
+            }
+          />
+        </Card>
+      )}
+
+      {!loadingProducts && !loadError && products.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
           <Card className="lg:col-span-8">
             <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md" noValidate>
@@ -230,16 +286,27 @@ export function RegisterProductPage() {
                   label="Applicable warranty policy"
                   value={warrantyPolicyId}
                   onChange={(e) => setWarrantyPolicyId(e.target.value)}
+                  disabled={loadingOptions || policies.length === 0}
                   options={
-                    policies.length > 0
-                      ? policies.map((pol) => ({
-                          value: pol.id,
-                          label: `${pol.name} (${pol.durationMonths} months)`,
-                        }))
-                      : [{ value: '', label: 'No active policy available' }]
+                    loadingOptions
+                      ? [{ value: '', label: 'Loading applicable policies...' }]
+                      : policies.length > 0
+                        ? policies.map((pol) => ({
+                            value: pol.id,
+                            label: `${pol.name} (${pol.durationMonths} months)`,
+                          }))
+                        : [{ value: '', label: 'No active policy available' }]
                   }
                 />
               </div>
+
+              {optionsError && <Alert tone="error">{optionsError}</Alert>}
+              {!loadingOptions && !optionsError && selectedProduct && policies.length === 0 && (
+                <Alert tone="warning" title="No applicable warranty policy">
+                  This product currently has no active effective warranty policy configured by its
+                  manufacturer, so registration cannot be completed yet.
+                </Alert>
+              )}
 
               {/* Invoice Upload Section */}
               <div className="p-gutter-md rounded bg-surface-sidebar border border-outline flex flex-col gap-gutter-sm">
@@ -295,7 +362,7 @@ export function RegisterProductPage() {
                 <Button variant="secondary" onClick={() => navigate('/customer/products')}>
                   Cancel
                 </Button>
-                <Button type="submit" loading={submitting} disabled={!selectedPolicy}>
+                <Button type="submit" loading={submitting} disabled={loadingOptions || !selectedPolicy}>
                   Submit Product Registration
                 </Button>
               </div>

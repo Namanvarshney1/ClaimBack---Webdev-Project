@@ -12,7 +12,6 @@ const registeredProductSchema = new mongoose.Schema(
       type: String,
       required: true,
       unique: true,
-      index: true,
     },
     customerId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -86,7 +85,6 @@ const registeredProductSchema = new mongoose.Schema(
       type: String,
       unique: true,
       sparse: true,
-      index: true,
     },
     verifiedAt: {
       type: Date,
@@ -120,6 +118,10 @@ const registeredProductSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+registeredProductSchema.index({ customerId: 1, createdAt: -1 });
+registeredProductSchema.index({ manufacturerId: 1, productId: 1, serialNumber: 1 });
+registeredProductSchema.index({ manufacturerId: 1, verificationStatus: 1 });
 
 module.exports =
   mongoose.models.RegisteredProduct ||

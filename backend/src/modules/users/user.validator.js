@@ -1,5 +1,5 @@
 const { z } = require('zod');
-const { ALL_ROLES, ACCOUNT_STATUS_LIST } = require('../../config/constants');
+const { ALL_ROLES, ACCOUNT_STATUS_LIST, PHONE_POLICY } = require('../../config/constants');
 
 const updateProfileSchema = z
   .object({
@@ -11,8 +11,7 @@ const updateProfileSchema = z
       .optional(),
     phone: z
       .string()
-      .trim()
-      .max(30, 'Phone number must be at most 30 characters')
+      .refine((val) => val === '' || PHONE_POLICY.REGEX.test(val), PHONE_POLICY.MESSAGE)
       .optional(),
   })
   .strict();

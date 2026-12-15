@@ -455,4 +455,134 @@ describe('ClaimBack Part 2 — Product & Warranty Management API', () => {
     const invalidQr = await request('/public/warranty/nonexistent_token_123456');
     assert.equal(invalidQr.status, 404);
   });
+
+  it('filters customer catalog to active visible products and returns both product-specific and category warranty policies', async () => {
+    const mfgAToken = await login('manufacturer@novatech.demo');
+    const custToken = await login('customer@claimback.demo');
+
+    // Create multiple products with varying statuses/visibility
+    const pActiveVis = await request('/products', {
+      method: 'POST',
+      token: mfgAToken,
+      body: {
+        name: 'NovaBook Air 14',
+        brand: 'NovaTech',
+        modelNumber: 'NBA14-01',
+        category: 'Tablets',
+        description: 'Active visible tablet convertible',
+        status: 'Active',
+        isVisible: true,
+      },
+    });
+    assert.equal(pActiveVis.status, 201);
+    const activeId = pActiveVis.json.data.product.id;
+
+    const pHidden = await request('/products', {
+      method: 'POST',
+      token: mfgAToken,
+      body: {
+        name: 'NovaBook Internal Prototype',
+        brand: 'NovaTech',
+        modelNumber: 'NBP-99',
+        category: 'Tablets',
+        description: 'Hidden internal device',
+        status: 'Active',
+        isVisible: false,
+      },
+    });
+    assert.equal(pHidden.status, 201);
+
+    const pInactive = await request('/products', {
+      method: 'POST',
+      token: mfgAToken,
+      body: {
+        name: 'NovaBook Legacy',
+        brand: 'NovaTech',
+        modelNumber: 'NBL-00',
+        category: 'Tablets',
+        description: 'Inactive device',
+        status: 'Inactive',
+        isVisible: true,
+      },
+    });
+    assert.equal(pInactive.status, 201);
+
+    // Customer catalog returns active visible product (and strips manufacturer private email/phone)
+    const catalogRes = await request('/products?limit=100', { token: custToken });
+    assert.equal(catalogRes.status, 200);
+    const ids = catalogRes.json.data.products.map((p) => p.id);
+    assert.ok(ids.includes(activeId));
+    assert.ok(!ids.includes(pHidden.json.data.product.id));
+    assert.ok(!ids.includes(pInactive.json.data.product.id));
+    const sampleItem = catalogRes.json.data.products.find((p) => p.id === activeId);
+    assert.equal(sampleItem.manufacturer.email, undefined);
+
+    // Create product-specific Active, category-based Active, Inactive, Retired & future policies
+    const polSpecific = await request('/warranties/policies', {
+      method: 'POST',
+      token: mfgAToken,
+      body: {
+        name: 'Tablet Direct Care 12M',
+        policyCode: 'NT-TAB-12',
+        productIds: [activeId],
+        durationMonths: 12,
+        terms: 'Product-specific active policy.',
+        effectiveFrom: '2025-01-01',
+        status: 'Active',
+      },
+    });
+    const polCategory = await request('/warranties/policies', {
+      method: 'POST',
+      token: mfgAToken,
+      body: {
+        name: 'All Tablets Extended 24M',
+        policyCode: 'NT-CAT-TAB24',
+        category: 'Tablets',
+        durationMonths: 24,
+        terms: 'Category-wide active policy.',
+        effectiveFrom: '2025-01-01',
+        status: 'Active',
+      },
+    });
+    const polInactive = await request('/warranties/policies', {
+      method: 'POST',
+      token: mfgAToken,
+      body: {
+        name: 'Suspended Tablet Policy',
+        policyCode: 'NT-TAB-INACT',
+        productIds: [activeId],
+        durationMonths: 6,
+        terms: 'Inactive policy should not appear.',
+        effectiveFrom: '2025-01-01',
+        status: 'Inactive',
+      },
+    });
+    const polFuture = await request('/warranties/policies', {
+      method: 'POST',
+      token: mfgAToken,
+      body: {
+        name: 'Future Tablet Policy 2099',
+        policyCode: 'NT-TAB-2099',
+        productIds: [activeId],
+        durationMonths: 36,
+        terms: 'Future effective policy should not appear.',
+        effectiveFrom: '2099-01-01',
+        status: 'Active',
+      },
+    });
+    assert.equal(polSpecific.status, 201);
+    assert.equal(polCategory.status, 201);
+    assert.equal(polInactive.status, 201);
+    assert.equal(polFuture.status, 201);
+
+    const eligiblePolicies = await request(`/warranties/policies?productId=${activeId}`, {
+      token: custToken,
+    });
+    assert.equal(eligiblePolicies.status, 200);
+    const polIds = eligiblePolicies.json.data.policies.map((p) => p.id);
+    assert.ok(polIds.includes(polSpecific.json.data.policy.id));
+    assert.ok(polIds.includes(polCategory.json.data.policy.id));
+    assert.ok(!polIds.includes(polInactive.json.data.policy.id));
+    assert.ok(!polIds.includes(polFuture.json.data.policy.id));
+  });
 });

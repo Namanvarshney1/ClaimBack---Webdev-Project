@@ -1,26 +1,41 @@
-const userRepository = require('./memory/user.repository');
-const businessRepository = require('./memory/business.repository');
-const membershipRepository = require('./memory/membership.repository');
-const relationshipRepository = require('./memory/relationship.repository');
-const invitationRepository = require('./memory/invitation.repository');
-const tokenRepository = require('./memory/token.repository');
-const productRepository = require('./memory/product.repository');
-const warrantyPolicyRepository = require('./memory/warrantyPolicy.repository');
-const registrationRepository = require('./memory/registration.repository');
-const invoiceRepository = require('./memory/invoice.repository');
-const claimRepository = require('./memory/claim.repository');
-const claimActivityRepository = require('./memory/claimActivity.repository');
-const serviceRequestRepository = require('./memory/serviceRequest.repository');
-const notificationRepository = require('./memory/notification.repository');
-const auditLogRepository = require('./memory/auditLog.repository');
-const scheduledJobRepository = require('./memory/scheduledJob.repository');
-const reminderLogRepository = require('./memory/reminderLog.repository');
+const env = require('../config/env');
+
+if (!['memory', 'mongodb'].includes(env.DATA_STORE)) {
+  throw new Error(
+    `Unsupported DATA_STORE="${env.DATA_STORE}". Expected "memory" or "mongodb".`
+  );
+}
+
+if (env.DATA_STORE === 'mongodb' && !env.MONGODB_ENABLED) {
+  throw new Error(
+    'Invalid configuration: DATA_STORE=mongodb requires MONGODB_ENABLED=true.'
+  );
+}
+
+const adapterDir = env.DATA_STORE === 'mongodb' ? 'mongo' : 'memory';
+
+const userRepository = require(`./${adapterDir}/user.repository`);
+const businessRepository = require(`./${adapterDir}/business.repository`);
+const membershipRepository = require(`./${adapterDir}/membership.repository`);
+const relationshipRepository = require(`./${adapterDir}/relationship.repository`);
+const invitationRepository = require(`./${adapterDir}/invitation.repository`);
+const tokenRepository = require(`./${adapterDir}/token.repository`);
+const productRepository = require(`./${adapterDir}/product.repository`);
+const warrantyPolicyRepository = require(`./${adapterDir}/warrantyPolicy.repository`);
+const registrationRepository = require(`./${adapterDir}/registration.repository`);
+const invoiceRepository = require(`./${adapterDir}/invoice.repository`);
+const claimRepository = require(`./${adapterDir}/claim.repository`);
+const claimActivityRepository = require(`./${adapterDir}/claimActivity.repository`);
+const serviceRequestRepository = require(`./${adapterDir}/serviceRequest.repository`);
+const notificationRepository = require(`./${adapterDir}/notification.repository`);
+const auditLogRepository = require(`./${adapterDir}/auditLog.repository`);
+const scheduledJobRepository = require(`./${adapterDir}/scheduledJob.repository`);
+const reminderLogRepository = require(`./${adapterDir}/reminderLog.repository`);
 
 /**
  * Repository registry.
- * Currently bound to the in-memory repository implementations for Parts 1-4.
- * Post-Part 4, swap these exports to Mongoose-backed repositories without
- * changing services or controllers.
+ * Dynamically selects MongoDB (Mongoose) or in-memory repository adapters
+ * based on DATA_STORE ("mongodb" | "memory") without altering services/controllers.
  */
 module.exports = {
   userRepository,

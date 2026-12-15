@@ -84,16 +84,46 @@ describe('ClaimBack Part 1 — Foundation & User Management API', () => {
     });
     assert.equal(escalationRes.status, 422);
 
+    for (const invalidPhone of ['12345', '123456789', '12345678901', 'abc1234567', '+1-555-0109', ' 5550109000']) {
+      const badPhoneRes = await request('/auth/register', {
+        method: 'POST',
+        body: {
+          fullName: 'Bad Phone',
+          email: `bad_${invalidPhone.replace(/[^a-z0-9]/gi, '')}@example.com`,
+          password: 'ValidPassword@123',
+          phone: invalidPhone,
+        },
+      });
+      assert.equal(badPhoneRes.status, 422, `Expected 422 for phone "${invalidPhone}"`);
+    }
+
     const regRes = await request('/auth/register', {
       method: 'POST',
       body: {
         fullName: 'Jordan Lee',
         email: 'Jordan.Lee@Example.com',
         password: 'ValidPassword@123',
-        phone: '+1-555-0109',
+        phone: '5550109000',
       },
     });
     assert.equal(regRes.status, 201);
+    assert.equal(regRes.json.data.user.phone, '5550109000');
+
+    // Profile-update API also rejects invalid phones and accepts 10 digits
+    const badProfilePhone = await request('/users/me', {
+      method: 'PATCH',
+      token: regRes.json.data.accessToken,
+      body: { phone: '12345' },
+    });
+    assert.equal(badProfilePhone.status, 422);
+
+    const goodProfilePhone = await request('/users/me', {
+      method: 'PATCH',
+      token: regRes.json.data.accessToken,
+      body: { phone: '9876543210' },
+    });
+    assert.equal(goodProfilePhone.status, 200);
+    assert.equal(goodProfilePhone.json.data.user.phone, '9876543210');
     assert.equal(regRes.json.data.user.email, 'jordan.lee@example.com');
     assert.equal(regRes.json.data.user.role, 'customer');
     assert.equal(regRes.json.data.user.passwordHash, undefined);

@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
@@ -54,6 +55,8 @@ app.get('/api/v1/health', (req, res) => {
       completedParts: ['part-1', 'part-2', 'part-3', 'part-4'],
       dataStore: env.DATA_STORE,
       mongodbEnabled: env.MONGODB_ENABLED,
+      mongodbConnected: mongoose.connection.readyState === 1,
+      dbName: mongoose.connection.readyState === 1 ? mongoose.connection.name : null,
     },
   });
 });

@@ -38,3 +38,7 @@ screenshots/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Design reference files
+design-reference/
+*.zip

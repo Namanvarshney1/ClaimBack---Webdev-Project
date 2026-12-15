@@ -1,6 +1,17 @@
 const { getStore, generateId } = require('./store');
+const { PHONE_POLICY } = require('../../config/constants');
 const { normalizeEmail } = require('../../utils/sanitize');
 const { isWithinRange } = require('../../utils/dateRange');
+const { ValidationError } = require('../../utils/AppError');
+
+function assertValidPhone(phone) {
+  if (phone === undefined || phone === null || phone === '') return;
+  if (typeof phone !== 'string' || !PHONE_POLICY.REGEX.test(phone)) {
+    throw new ValidationError(PHONE_POLICY.MESSAGE, [
+      { field: 'phone', message: PHONE_POLICY.MESSAGE },
+    ], 422);
+  }
+}
 
 class MemoryUserRepository {
   async findById(id) {
@@ -41,6 +52,8 @@ class MemoryUserRepository {
   }
 
   async create(data) {
+    const phone = data.phone !== undefined && data.phone !== null ? data.phone : '';
+    assertValidPhone(phone);
     const { users } = getStore();
     const now = new Date();
     const record = {
@@ -48,7 +61,7 @@ class MemoryUserRepository {
       fullName: data.fullName,
       email: normalizeEmail(data.email),
       passwordHash: data.passwordHash,
-      phone: data.phone || '',
+      phone,
       role: data.role,
       accountStatus: data.accountStatus,
       emailVerified: Boolean(data.emailVerified),
@@ -61,6 +74,9 @@ class MemoryUserRepository {
   }
 
   async updateById(id, updates) {
+    if (updates.phone !== undefined) {
+      assertValidPhone(updates.phone);
+    }
     const user = await this.findById(id);
     if (!user) return null;
     Object.assign(user, updates, { updatedAt: new Date() });

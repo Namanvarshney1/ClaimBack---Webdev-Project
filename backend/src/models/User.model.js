@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { ALL_ROLES, ROLES, ACCOUNT_STATUS_LIST, ACCOUNT_STATUSES } = require('../config/constants');
+const { ALL_ROLES, ROLES, ACCOUNT_STATUS_LIST, ACCOUNT_STATUSES, PHONE_POLICY } = require('../config/constants');
 
 const userSchema = new mongoose.Schema(
   {
@@ -16,7 +16,6 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      index: true,
     },
     passwordHash: {
       type: String,
@@ -25,8 +24,11 @@ const userSchema = new mongoose.Schema(
     },
     phone: {
       type: String,
-      trim: true,
       default: '',
+      validate: {
+        validator: (v) => v === undefined || v === null || v === '' || PHONE_POLICY.REGEX.test(v),
+        message: PHONE_POLICY.MESSAGE,
+      },
     },
     role: {
       type: String,
@@ -47,6 +49,10 @@ const userSchema = new mongoose.Schema(
     lastLoginAt: {
       type: Date,
       default: null,
+    },
+    notificationPreferences: {
+      inAppEnabled: { type: Boolean, default: true },
+      emailEnabled: { type: Boolean, default: true },
     },
   },
   {

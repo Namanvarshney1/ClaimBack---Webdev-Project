@@ -46,10 +46,10 @@ const reminderLogSchema = new mongoose.Schema(
       default: null,
     },
   },
-  { timestamps: { createdAt: true, updatedAt: false } }
+  { collection: 'reminderLogs', timestamps: { createdAt: true, updatedAt: false } }
 );
 
 reminderLogSchema.index({ customerId: 1, createdAt: -1 });
 reminderLogSchema.index({ registeredProductId: 1, windowDays: 1 });
 
-module.exports = mongoose.model('ReminderLog', reminderLogSchema);
+module.exports = mongoose.models.ReminderLog || mongoose.model('ReminderLog', reminderLogSchema);

@@ -19,6 +19,17 @@ const parseReminderWindows = (raw) => {
   return parsed.length > 0 ? Array.from(new Set(parsed)).sort((a, b) => b - a) : [30, 7, 1];
 };
 
+const isTestMemoryMode =
+  process.env.NODE_ENV === 'test' && process.env.TEST_USE_MONGODB !== 'true';
+
+const resolvedDataStore = isTestMemoryMode
+  ? 'memory'
+  : (process.env.DATA_STORE || 'memory').trim().toLowerCase();
+
+const resolvedMongoEnabled = isTestMemoryMode
+  ? false
+  : process.env.MONGODB_ENABLED === 'true';
+
 const env = Object.freeze({
   NODE_ENV: process.env.NODE_ENV || 'development',
   PORT: Number(process.env.PORT || 5000),
@@ -35,9 +46,10 @@ const env = Object.freeze({
   CORS_ORIGIN: process.env.CORS_ORIGIN || 'http://localhost:5173',
   COOKIE_SECURE: process.env.COOKIE_SECURE === 'true',
   COOKIE_SAME_SITE: process.env.COOKIE_SAME_SITE || 'lax',
-  DATA_STORE: process.env.DATA_STORE || 'memory',
-  MONGODB_ENABLED: process.env.MONGODB_ENABLED === 'true',
+  DATA_STORE: resolvedDataStore,
+  MONGODB_ENABLED: resolvedMongoEnabled,
   MONGODB_URI: process.env.MONGODB_URI || '',
+  MONGODB_DB_NAME: process.env.MONGODB_DB_NAME || 'ClaimBack',
   SCHEDULER_ENABLED:
     process.env.NODE_ENV === 'test'
       ? false

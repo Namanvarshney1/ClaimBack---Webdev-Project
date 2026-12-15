@@ -90,6 +90,11 @@ const PASSWORD_POLICY = Object.freeze({
   MESSAGE: 'Password must be at least 10 characters and include letters, numbers, and symbols.',
 });
 
+const PHONE_POLICY = Object.freeze({
+  REGEX: /^\d{10}$/,
+  MESSAGE: 'Phone number must contain exactly 10 numeric digits.',
+});
+
 const REFRESH_COOKIE_NAME = 'cb_refresh_token';
 
 const PRODUCT_STATUSES = Object.freeze({
@@ -256,6 +261,7 @@ module.exports = {
   RELATIONSHIP_STATUSES,
   RELATIONSHIP_STATUS_LIST,
   PASSWORD_POLICY,
+  PHONE_POLICY,
   REFRESH_COOKIE_NAME,
   PRODUCT_STATUSES,
   PRODUCT_STATUS_LIST,

@@ -1,5 +1,6 @@
 const {
   ROLES,
+  BUSINESS_STATUSES,
   WARRANTY_POLICY_STATUSES,
   REGISTRATION_STATUSES,
   WARRANTY_STATUSES,
@@ -42,10 +43,40 @@ function policyAppliesToProduct(policy, product) {
   if (Array.isArray(policy.productIds) && policy.productIds.length > 0) {
     if (policy.productIds.includes(product.id)) return true;
   }
-  if (policy.category && policy.category.toLowerCase() === product.category.toLowerCase()) {
+  const policyCat = String(policy.category || '').trim().toLowerCase();
+  const productCat = String(product.category || '').trim().toLowerCase();
+  if (policyCat && productCat && policyCat === productCat) {
     return true;
   }
   return false;
+}
+
+async function listEligibleActivePoliciesForProduct(product, dateInput = new Date()) {
+  const mfg = await businessRepository.findById(product.manufacturerId);
+  if (!mfg || mfg.status !== BUSINESS_STATUSES.ACTIVE) {
+    return { manufacturer: mfg, policies: [] };
+  }
+
+  const allActive = [];
+  let page = 1;
+  let hasMore = true;
+  while (hasMore) {
+    const batch = await warrantyPolicyRepository.list({
+      manufacturerId: product.manufacturerId,
+      status: WARRANTY_POLICY_STATUSES.ACTIVE,
+      page,
+      limit: 100,
+    });
+    allActive.push(...batch.items);
+    const totalPages = Math.max(1, Math.ceil((batch.total || 0) / (batch.limit || 100)));
+    hasMore = page < totalPages;
+    page += 1;
+  }
+
+  const eligible = allActive.filter(
+    (p) => policyAppliesToProduct(p, product) && isPolicyEffectiveOn(p, dateInput)
+  );
+  return { manufacturer: mfg, policies: eligible };
 }
 
 async function validateOwnedProducts(manufacturerId, productIds) {
@@ -139,18 +170,19 @@ async function listPolicies(actor, tenant, query) {
       if (!product) {
         throw new NotFoundError('Product not found');
       }
-      const allMfgPolicies = await warrantyPolicyRepository.list({
-        manufacturerId: product.manufacturerId,
-        status: WARRANTY_POLICY_STATUSES.ACTIVE,
-        limit: 100,
-      });
-      const eligible = allMfgPolicies.items.filter(
-        (p) => policyAppliesToProduct(p, product) && isPolicyEffectiveOn(p)
-      );
-      const mfg = await businessRepository.findById(product.manufacturerId);
+      if (
+        actor.role === ROLES.CUSTOMER &&
+        (product.status !== PRODUCT_STATUSES.ACTIVE || product.isVisible === false)
+      ) {
+        throw new ForbiddenError('This product is currently unavailable');
+      }
+
+      const { manufacturer: mfg, policies: eligible } =
+        await listEligibleActivePoliciesForProduct(product);
+
       return {
         policies: eligible.map((p) => sanitizeWarrantyPolicy(p, mfg)),
-        pagination: { total: eligible.length, page: 1, limit: 100, totalPages: 1 },
+        pagination: { total: eligible.length, page: 1, limit: Math.max(100, eligible.length), totalPages: 1 },
       };
     }
 
@@ -421,6 +453,7 @@ async function checkEligibility(actor, tenant, { registeredProductId, componentN
 module.exports = {
   isPolicyEffectiveOn,
   policyAppliesToProduct,
+  listEligibleActivePoliciesForProduct,
   createPolicy,
   listPolicies,
   getPolicyById,

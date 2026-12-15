@@ -17,8 +17,11 @@ export function ProfileSettingsPage() {
 
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [phone, setPhone] = useState(user?.phone || '');
+  const [phoneError, setPhoneError] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileFeedback, setProfileFeedback] = useState(null);
+
+  const savedPhoneInvalid = Boolean(user?.phone && !/^\d{10}$/.test(user.phone));
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -38,18 +41,33 @@ export function ProfileSettingsPage() {
   async function handleProfileSubmit(e) {
     e.preventDefault();
     setProfileFeedback(null);
+    setPhoneError('');
     if (fullName.trim().length < 2) {
       setProfileFeedback({ tone: 'error', message: 'Full name must be at least 2 characters.' });
+      return;
+    }
+    if (phone !== '' && !/^\d{10}$/.test(phone)) {
+      const msg = 'Phone number must contain exactly 10 numeric digits.';
+      setPhoneError(msg);
+      setProfileFeedback({ tone: 'error', message: msg });
+      return;
+    }
+    if (savedPhoneInvalid && phone === '') {
+      const msg = 'Please enter a valid 10-digit numeric phone number to replace your non-compliant saved phone number.';
+      setPhoneError(msg);
+      setProfileFeedback({ tone: 'error', message: msg });
       return;
     }
 
     setProfileSaving(true);
     try {
-      await usersApi.updateMyProfile({ fullName: fullName.trim(), phone: phone.trim() });
+      await usersApi.updateMyProfile({ fullName: fullName.trim(), phone });
       await refreshProfile();
       setProfileFeedback({ tone: 'success', message: 'Profile updated successfully.' });
     } catch (err) {
-      setProfileFeedback({ tone: 'error', message: err.message || 'Unable to update profile.' });
+      const fieldMsg = err.errors?.find((item) => item.field === 'phone')?.message;
+      if (fieldMsg) setPhoneError(fieldMsg);
+      setProfileFeedback({ tone: 'error', message: fieldMsg || err.message || 'Unable to update profile.' });
     } finally {
       setProfileSaving(false);
     }
@@ -127,6 +145,12 @@ export function ProfileSettingsPage() {
           />
 
           <form onSubmit={handleProfileSubmit} className="flex flex-col gap-gutter-md" noValidate>
+            {savedPhoneInvalid && (
+              <Alert tone="warning" title="Phone number update required">
+                Your saved phone number ({user.phone}) does not match the required 10-digit format.
+                Please enter 10 numeric digits below and save your profile.
+              </Alert>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
               <Input
                 id="profile-fullname"
@@ -150,9 +174,15 @@ export function ProfileSettingsPage() {
                 id="profile-phone"
                 label="Phone number"
                 type="tel"
+                inputMode="numeric"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+1-555-0100"
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  if (phoneError) setPhoneError('');
+                }}
+                placeholder="9876543210"
+                helperText="Enter exactly 10 numeric digits (no spaces or symbols)."
+                error={phoneError}
               />
               <div className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md text-on-surface">Platform role</span>

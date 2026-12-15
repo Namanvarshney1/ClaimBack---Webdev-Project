@@ -74,9 +74,9 @@ const scheduledJobSchema = new mongoose.Schema(
       default: null,
     },
   },
-  { timestamps: true }
+  { collection: 'scheduledJobs', timestamps: true }
 );
 
 scheduledJobSchema.index({ enabled: 1, nextRunAt: 1 });
 
-module.exports = mongoose.model('ScheduledJob', scheduledJobSchema);
+module.exports = mongoose.models.ScheduledJob || mongoose.model('ScheduledJob', scheduledJobSchema);

@@ -24,6 +24,7 @@ const {
 const {
   isPolicyEffectiveOn,
   policyAppliesToProduct,
+  listEligibleActivePoliciesForProduct,
 } = require('../warranties/warranty.service');
 const {
   computeWarrantyDates,
@@ -90,15 +91,7 @@ async function resolvePolicyForRegistration(product, requestedPolicyId) {
     return policy;
   }
 
-  const allMfgPolicies = await warrantyPolicyRepository.list({
-    manufacturerId: product.manufacturerId,
-    status: WARRANTY_POLICY_STATUSES.ACTIVE,
-    limit: 100,
-  });
-
-  const matching = allMfgPolicies.items.filter(
-    (p) => policyAppliesToProduct(p, product) && isPolicyEffectiveOn(p)
-  );
+  const { policies: matching } = await listEligibleActivePoliciesForProduct(product);
   if (matching.length === 0) {
     throw new ValidationError('No active warranty policy is configured for this product', [
       { field: 'productId', message: 'Product has no active warranty policy available' },

@@ -162,7 +162,7 @@ async function run() {
     const uniqueRegEmail = `e2e_customer_${Date.now()}@example.com`;
     await page.getByLabel('Full name').fill('E2E Smoke Customer');
     await page.getByLabel('Email address').fill(uniqueRegEmail);
-    await page.getByLabel('Phone number (optional)').fill('+1-555-0199');
+    await page.getByLabel('Phone number (optional)').fill('5550199000');
     await page.getByLabel('Password', { exact: true }).fill('SmokeTest@2026');
     await page.getByLabel('Confirm password').fill('SmokeTest@2026');
     await page.getByRole('checkbox').check();
@@ -377,7 +377,7 @@ async function run() {
     await page.waitForLoadState('networkidle');
     await page.goto(`${BASE_URL}/settings/profile`, { waitUntil: 'networkidle' });
     await page.getByLabel('Full name').fill('Maya Lin Updated');
-    await page.getByLabel('Phone number').fill('+1-650-555-7777');
+    await page.getByLabel('Phone number').fill('6505557777');
     await page.getByRole('button', { name: 'Save profile changes' }).click();
     await page.getByText('Profile updated successfully.').waitFor({ timeout: 5000 });
 
@@ -385,7 +385,7 @@ async function run() {
     const persistedName = await page.getByLabel('Full name').inputValue();
     const persistedPhone = await page.getByLabel('Phone number').inputValue();
     assert.equal(persistedName, 'Maya Lin Updated');
-    assert.equal(persistedPhone, '+1-650-555-7777');
+    assert.equal(persistedPhone, '6505557777');
     await logoutViaUI(page);
 
     // 5b. Manufacturer workspace navigation, multi-workspace creation & switching, and cross-tenant rejection

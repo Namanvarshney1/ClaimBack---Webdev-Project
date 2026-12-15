@@ -3,6 +3,11 @@ const { REGISTRATION_STATUS_LIST, REGISTRATION_STATUSES } = require('../config/c
 
 const invoiceSchema = new mongoose.Schema(
   {
+    documentType: {
+      type: String,
+      enum: ['invoice', 'claim_evidence'],
+      default: 'invoice',
+    },
     uploadedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -24,6 +29,17 @@ const invoiceSchema = new mongoose.Schema(
       ref: 'RegisteredProduct',
       default: null,
       index: true,
+    },
+    claimId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Claim',
+      default: null,
+      index: true,
+    },
+    serviceRequestId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ServiceRequest',
+      default: null,
     },
     fileStorageKey: {
       type: String,

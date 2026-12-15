@@ -1,6 +1,7 @@
 const {
   ROLES,
   PRODUCT_STATUSES,
+  BUSINESS_TYPES,
   BUSINESS_STATUSES,
   RELATIONSHIP_TYPES,
   RELATIONSHIP_STATUSES,
@@ -18,11 +19,20 @@ const {
   ForbiddenError,
 } = require('../../utils/AppError');
 
-async function enrichProducts(items) {
+async function enrichProducts(items, { publicCatalogOnly = false } = {}) {
   const enriched = [];
   for (const p of items) {
     const mfg = await businessRepository.findById(p.manufacturerId);
-    enriched.push(sanitizeProduct(p, mfg));
+    const sanitized = sanitizeProduct(p, mfg);
+    if (publicCatalogOnly && sanitized.manufacturer) {
+      sanitized.manufacturer = {
+        id: sanitized.manufacturer.id,
+        name: sanitized.manufacturer.name,
+        country: sanitized.manufacturer.country || '',
+        status: sanitized.manufacturer.status,
+      };
+    }
+    enriched.push(sanitized);
   }
   return enriched;
 }
@@ -104,10 +114,30 @@ async function listProducts(actor, tenant, query) {
     filters.status = PRODUCT_STATUSES.ACTIVE;
     filters.visibleOnly = true;
   } else if (actor.role === ROLES.CUSTOMER) {
+    const activeMfgs = await businessRepository.list({
+      businessType: BUSINESS_TYPES.MANUFACTURER,
+      status: BUSINESS_STATUSES.ACTIVE,
+      limit: 200,
+    });
+    const activeMfgIds = activeMfgs.items.map((m) => m.id);
+    if (activeMfgIds.length === 0) {
+      return {
+        products: [],
+        pagination: { total: 0, page: query.page, limit: query.limit, totalPages: 1 },
+      };
+    }
     filters.status = PRODUCT_STATUSES.ACTIVE;
     filters.visibleOnly = true;
     if (query.manufacturerId) {
+      if (!activeMfgIds.includes(query.manufacturerId)) {
+        return {
+          products: [],
+          pagination: { total: 0, page: query.page, limit: query.limit, totalPages: 1 },
+        };
+      }
       filters.manufacturerId = query.manufacturerId;
+    } else {
+      filters.manufacturerIds = activeMfgIds;
     }
   } else if (actor.role === ROLES.SUPER_ADMIN) {
     if (query.manufacturerId) {
@@ -118,7 +148,9 @@ async function listProducts(actor, tenant, query) {
   }
 
   const result = await productRepository.list(filters);
-  const products = await enrichProducts(result.items);
+  const products = await enrichProducts(result.items, {
+    publicCatalogOnly: actor.role === ROLES.CUSTOMER,
+  });
 
   return {
     products,

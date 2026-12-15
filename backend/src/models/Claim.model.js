@@ -10,7 +10,6 @@ const claimSchema = new mongoose.Schema(
     claimNumber: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
     },
     customerId: {

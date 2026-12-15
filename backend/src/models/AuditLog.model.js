@@ -65,8 +65,13 @@ const auditLogSchema = new mongoose.Schema(
       default: null,
       trim: true,
     },
+    timestamp: {
+      type: Date,
+      default: Date.now,
+    },
   },
   {
+    collection: 'auditLogs',
     timestamps: { createdAt: true, updatedAt: false },
   }
 );
@@ -77,4 +82,4 @@ auditLogSchema.index({ businessId: 1, createdAt: -1 });
 auditLogSchema.index({ entityType: 1, entityId: 1 });
 auditLogSchema.index({ action: 1, createdAt: -1 });
 
-module.exports = mongoose.model('AuditLog', auditLogSchema);
+module.exports = mongoose.models.AuditLog || mongoose.model('AuditLog', auditLogSchema);

@@ -1,10 +1,14 @@
 const { z } = require('zod');
-const { PASSWORD_POLICY, ROLES } = require('../../config/constants');
+const { PASSWORD_POLICY, PHONE_POLICY, ROLES } = require('../../config/constants');
 
 const passwordSchema = z
   .string({ required_error: 'Password is required' })
   .min(PASSWORD_POLICY.MIN_LENGTH, PASSWORD_POLICY.MESSAGE)
   .regex(PASSWORD_POLICY.REGEX, PASSWORD_POLICY.MESSAGE);
+
+const phoneSchema = z
+  .string()
+  .refine((val) => val === '' || PHONE_POLICY.REGEX.test(val), PHONE_POLICY.MESSAGE);
 
 const registerSchema = z
   .object({
@@ -18,12 +22,7 @@ const registerSchema = z
       .trim()
       .email('Please provide a valid email address'),
     password: passwordSchema,
-    phone: z
-      .string()
-      .trim()
-      .max(30, 'Phone number must be at most 30 characters')
-      .optional()
-      .default(''),
+    phone: phoneSchema.optional().default(''),
     role: z
       .enum([ROLES.CUSTOMER], {
         errorMap: () => ({
