@@ -275,40 +275,49 @@ async function streamAuthorizedCsvExport(actor, tenant, resource, query, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
-  res.write(formatCsvRow(columns.map((c) => c.label)));
+  try {
+    res.write(formatCsvRow(columns.map((c) => c.label)));
 
-  let rowCount = 0;
-  for (const row of firstBatch.items) {
-    if (rowCount >= MAX_EXPORT_ROWS) break;
-    res.write(formatCsvRow(columns.map((c) => c.get(row))));
-    rowCount += 1;
-  }
-
-  for (let p = 2; p <= firstBatch.totalPages && rowCount < MAX_EXPORT_ROWS; p += 1) {
-    const batch = await fetchPaginatedBatch(resource, actor, tenant, query, p, range);
-    for (const row of batch.items) {
+    let rowCount = 0;
+    for (const row of firstBatch.items) {
       if (rowCount >= MAX_EXPORT_ROWS) break;
       res.write(formatCsvRow(columns.map((c) => c.get(row))));
       rowCount += 1;
     }
+
+    for (let p = 2; p <= firstBatch.totalPages && rowCount < MAX_EXPORT_ROWS; p += 1) {
+      const batch = await fetchPaginatedBatch(resource, actor, tenant, query, p, range);
+      for (const row of batch.items) {
+        if (rowCount >= MAX_EXPORT_ROWS) break;
+        res.write(formatCsvRow(columns.map((c) => c.get(row))));
+        rowCount += 1;
+      }
+    }
+
+    res.end();
+
+    await auditLogService.recordAudit({
+      actor,
+      businessId: tenant?.businessId || null,
+      action: 'CSV_EXPORT_GENERATED',
+      entityType: 'CsvExport',
+      entityId: resource,
+      description: `Exported ${rowCount} row(s) of ${resource} CSV (${filename})`,
+      metadata: {
+        resource,
+        rowCount,
+        filename,
+        preset: range.preset,
+      },
+    });
+  } catch (err) {
+    if (!res.headersSent) {
+      throw err;
+    }
+    if (!res.writableEnded) {
+      res.end();
+    }
   }
-
-  res.end();
-
-  await auditLogService.recordAudit({
-    actor,
-    businessId: tenant?.businessId || null,
-    action: 'CSV_EXPORT_GENERATED',
-    entityType: 'CsvExport',
-    entityId: resource,
-    description: `Exported ${rowCount} row(s) of ${resource} CSV (${filename})`,
-    metadata: {
-      resource,
-      rowCount,
-      filename,
-      preset: range.preset,
-    },
-  });
 }
 
 module.exports = {

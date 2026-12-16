@@ -9,6 +9,7 @@ import { Badge, getToneForStatus } from '../../components/ui/Badge';
 import { Table } from '../../components/ui/Table';
 import { ErrorState } from '../../components/ui/States';
 import { ProductFormModal } from './ProductFormModal';
+import { useAuth } from '../../context/AuthContext';
 import { ExportCsvButton } from '../../components/part4/ExportCsvButton';
 
 const STATUS_FILTER_OPTIONS = [
@@ -29,6 +30,7 @@ const CATEGORY_FILTER_OPTIONS = [
 ];
 
 export function ProductCatalogPage() {
+  const { activeBusiness } = useAuth();
   const [products, setProducts] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
@@ -58,7 +60,7 @@ export function ProductCatalogPage() {
 
   useEffect(() => {
     loadCatalog();
-  }, [search, category, status, page]);
+  }, [search, category, status, page, activeBusiness?.id]);
 
   async function handleStatusChange(productId, nextStatus) {
     try {

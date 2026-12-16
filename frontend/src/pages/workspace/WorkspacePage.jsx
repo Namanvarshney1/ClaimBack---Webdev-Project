@@ -40,6 +40,8 @@ export function WorkspacePage() {
   const [bizFeedback, setBizFeedback] = useState(null);
 
   const [members, setMembers] = useState([]);
+  const [memberFeedback, setMemberFeedback] = useState(null);
+  const [confirmRevokeId, setConfirmRevokeId] = useState(null);
   const [invitations, setInvitations] = useState([]);
   const [relationships, setRelationships] = useState([]);
 
@@ -130,11 +132,15 @@ export function WorkspacePage() {
   }
 
   async function handleRevokeMembership(membershipId) {
+    setMemberFeedback(null);
     try {
       await businessesApi.revokeMembership(membershipId);
+      setConfirmRevokeId(null);
+      setMemberFeedback({ tone: 'success', message: 'Workspace membership revoked.' });
       await loadWorkspace();
     } catch (err) {
-      setBizFeedback({ tone: 'error', message: err.message || 'Unable to revoke membership.' });
+      setConfirmRevokeId(null);
+      setMemberFeedback({ tone: 'error', message: err.message || 'Unable to revoke membership.' });
     }
   }
 
@@ -278,6 +284,7 @@ export function WorkspacePage() {
               title="Team Members"
               subtitle="Authorized employees belonging to this workspace (FR-BIZ-03)."
             />
+            {memberFeedback && <Alert tone={memberFeedback.tone}>{memberFeedback.message}</Alert>}
             <Table
               rows={members}
               columns={[
@@ -309,13 +316,32 @@ export function WorkspacePage() {
                   align: 'right',
                   render: (m) =>
                     isAdmin && m.membershipStatus === 'Active' ? (
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        onClick={() => handleRevokeMembership(m.id)}
-                      >
-                        Revoke
-                      </Button>
+                      confirmRevokeId === m.id ? (
+                        <div className="inline-flex items-center gap-gutter-xs">
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            onClick={() => handleRevokeMembership(m.id)}
+                          >
+                            Confirm
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setConfirmRevokeId(null)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() => setConfirmRevokeId(m.id)}
+                        >
+                          Revoke
+                        </Button>
+                      )
                     ) : (
                       <span className="text-on-surface-muted text-label-sm">—</span>
                     ),

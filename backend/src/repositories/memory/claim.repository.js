@@ -1,6 +1,12 @@
 const { getStore, generateId } = require('./store');
 const { ACTIVE_CLAIM_STATUSES, CLAIM_STATUSES } = require('../../config/constants');
-const { isWithinRange, toUtcMonthKey, toUtcDayKey } = require('../../utils/dateRange');
+const {
+  isWithinRange,
+  startOfUtcDay,
+  endOfUtcDay,
+  toUtcMonthKey,
+  toUtcDayKey,
+} = require('../../utils/dateRange');
 
 class MemoryClaimRepository {
   async findById(id) {
@@ -79,12 +85,12 @@ class MemoryClaimRepository {
       filtered = filtered.filter((c) => c.issueCategory === issueCategory);
     }
     if (fromDate) {
-      const fromMs = new Date(fromDate).getTime();
-      filtered = filtered.filter((c) => new Date(c.submittedAt).getTime() >= fromMs);
+      const fromMs = startOfUtcDay(new Date(fromDate)).getTime();
+      filtered = filtered.filter((c) => new Date(c.submittedAt || c.createdAt).getTime() >= fromMs);
     }
     if (toDate) {
-      const toMs = new Date(toDate).getTime() + 86399999;
-      filtered = filtered.filter((c) => new Date(c.submittedAt).getTime() <= toMs);
+      const toMs = endOfUtcDay(new Date(toDate)).getTime();
+      filtered = filtered.filter((c) => new Date(c.submittedAt || c.createdAt).getTime() <= toMs);
     }
     if (search) {
       const q = search.toLowerCase();
@@ -107,10 +113,12 @@ class MemoryClaimRepository {
       return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * dir;
     });
 
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.max(1, Number(limit) || 20);
     const total = filtered.length;
-    const start = (page - 1) * limit;
-    const items = filtered.slice(start, start + limit);
-    return { items, total, page, limit };
+    const start = (safePage - 1) * safeLimit;
+    const items = filtered.slice(start, start + safeLimit);
+    return { items, total, page: safePage, limit: safeLimit };
   }
 
   async create(data) {

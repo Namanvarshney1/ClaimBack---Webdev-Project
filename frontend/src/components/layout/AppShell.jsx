@@ -23,14 +23,17 @@ export function AppShell({ breadcrumb = 'Dashboard', searchQuery = '', onSearchC
   const [unreadCount, setUnreadCount] = useState(0);
   const [recentNotifs, setRecentNotifs] = useState([]);
   const [notifsLoading, setNotifsLoading] = useState(false);
+  const [notifsError, setNotifsError] = useState('');
 
   const profileMenuRef = useRef(null);
   const notifRef = useRef(null);
+  const workspaceRef = useRef(null);
 
   useEffect(() => {
     setMobileOpen(false);
     setProfileMenuOpen(false);
     setNotifOpen(false);
+    setWorkspaceOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -52,12 +55,13 @@ export function AppShell({ breadcrumb = 'Dashboard', searchQuery = '', onSearchC
     setNotifOpen(next);
     if (next && user?.id) {
       setNotifsLoading(true);
+      setNotifsError('');
       try {
         const res = await notificationsApi.list({ limit: 5 });
         setRecentNotifs(res.data?.notifications || []);
         setUnreadCount(res.data?.unreadCount ?? 0);
-      } catch {
-        // Leave empty if transient error
+      } catch (err) {
+        setNotifsError(err.message || 'Unable to load notifications');
       } finally {
         setNotifsLoading(false);
       }
@@ -115,6 +119,9 @@ export function AppShell({ breadcrumb = 'Dashboard', searchQuery = '', onSearchC
       }
       if (notifRef.current && !notifRef.current.contains(e.target)) {
         setNotifOpen(false);
+      }
+      if (workspaceRef.current && !workspaceRef.current.contains(e.target)) {
+        setWorkspaceOpen(false);
       }
     }
     document.addEventListener('mousedown', handleOutsideClick);
@@ -207,7 +214,7 @@ export function AppShell({ breadcrumb = 'Dashboard', searchQuery = '', onSearchC
 
           {/* Workspace Badge / Switcher */}
           {showLabels && (
-            <div className="px-gutter-md py-gutter-md border-b border-outline-subtle relative">
+            <div ref={workspaceRef} className="px-gutter-md py-gutter-md border-b border-outline-subtle relative">
               <button
                 type="button"
                 onClick={() => memberships.length > 1 && setWorkspaceOpen((v) => !v)}
@@ -404,10 +411,11 @@ export function AppShell({ breadcrumb = 'Dashboard', searchQuery = '', onSearchC
               <input
                 type="search"
                 value={searchQuery}
+                disabled={!onSearchChange}
                 onChange={(e) => onSearchChange?.(e.target.value)}
-                placeholder="Search workspace..."
+                placeholder={onSearchChange ? 'Search workspace...' : 'Search available on list pages'}
                 aria-label="Global search"
-                className="w-full pl-9 pr-gutter-sm py-1.5 rounded bg-surface border border-outline text-on-surface placeholder-on-surface-muted/60 font-body text-body-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary"
+                className="w-full pl-9 pr-gutter-sm py-1.5 rounded bg-surface border border-outline text-on-surface placeholder-on-surface-muted/60 font-body text-body-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary disabled:opacity-50 disabled:cursor-not-allowed"
               />
             </div>
 

@@ -61,8 +61,11 @@ export function SubmitClaimPage() {
         const all = res.data?.registrations || [];
         setRegistrations(all);
         const verified = all.filter((r) => r.verificationStatus === 'Verified');
-        if (!initialRegId && verified.length > 0) {
-          setRegisteredProductId(verified[0].id);
+        if (verified.length > 0) {
+          const matchesInitial = initialRegId && verified.some((r) => r.id === initialRegId);
+          setRegisteredProductId(matchesInitial ? initialRegId : verified[0].id);
+        } else {
+          setRegisteredProductId('');
         }
       })
       .catch((err) => {

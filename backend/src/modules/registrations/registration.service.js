@@ -3,6 +3,7 @@ const QRCode = require('qrcode');
 const env = require('../../config/env');
 const {
   ROLES,
+  ACCOUNT_STATUSES,
   BUSINESS_TYPES,
   BUSINESS_STATUSES,
   PRODUCT_STATUSES,
@@ -19,6 +20,7 @@ const {
   businessRepository,
   relationshipRepository,
   invoiceRepository,
+  claimRepository,
   userRepository,
 } = require('../../repositories');
 const {
@@ -78,6 +80,12 @@ async function resolvePolicyForRegistration(product, requestedPolicyId) {
         { field: 'warrantyPolicyId', message: 'Only active warranty policies can be used' },
       ], 422);
     }
+    const mfg = await businessRepository.findById(policy.manufacturerId);
+    if (!mfg || mfg.status !== BUSINESS_STATUSES.ACTIVE) {
+      throw new ValidationError('Policy manufacturer workspace is not currently active', [
+        { field: 'warrantyPolicyId', message: 'Warranty policy manufacturer is inactive' },
+      ], 422);
+    }
     if (!policyAppliesToProduct(policy, product)) {
       throw new ValidationError('Selected warranty policy does not apply to this product', [
         { field: 'warrantyPolicyId', message: 'Policy is not linked to the selected product or manufacturer' },
@@ -111,7 +119,14 @@ function validateSerialAgainstProduct(product, serialNumber) {
   }
 
   if (rules.pattern && trimmed) {
-    const regex = new RegExp(rules.pattern);
+    let regex;
+    try {
+      regex = new RegExp(rules.pattern);
+    } catch {
+      throw new ValidationError('Product serial number rule is misconfigured', [
+        { field: 'serialNumber', message: 'Invalid serial pattern rule on product' },
+      ], 422);
+    }
     if (!regex.test(trimmed)) {
       const hint = rules.exampleFormat ? ` (example: ${rules.exampleFormat})` : '';
       throw new ValidationError(`Serial number format is invalid${hint}`, [
@@ -167,9 +182,9 @@ async function registerProduct(actor, tenant, payload) {
       ], 422);
     }
     const cust = await userRepository.findById(payload.customerId);
-    if (!cust) {
-      throw new ValidationError('Customer account not found', [
-        { field: 'customerId', message: 'Customer does not exist' },
+    if (!cust || cust.role !== ROLES.CUSTOMER || cust.accountStatus !== ACCOUNT_STATUSES.ACTIVE) {
+      throw new ValidationError('Customer account is not found or not active', [
+        { field: 'customerId', message: 'Target user must be an active customer account' },
       ], 422);
     }
     targetCustomerId = cust.id;
@@ -181,9 +196,15 @@ async function registerProduct(actor, tenant, payload) {
   if (!product) {
     throw new NotFoundError('Selected product was not found');
   }
-  if (product.status !== PRODUCT_STATUSES.ACTIVE) {
+  if (product.status !== PRODUCT_STATUSES.ACTIVE || product.isVisible === false) {
     throw new ValidationError('Selected product is not available for new registration', [
       { field: 'productId', message: `Product status is ${product.status}` },
+    ], 422);
+  }
+  const productMfg = await businessRepository.findById(product.manufacturerId);
+  if (!productMfg || productMfg.status !== BUSINESS_STATUSES.ACTIVE) {
+    throw new ValidationError('Manufacturer workspace is not currently active', [
+      { field: 'productId', message: 'Manufacturer is not accepting registrations' },
     ], 422);
   }
 
@@ -228,6 +249,11 @@ async function registerProduct(actor, tenant, payload) {
     if (!invoice) {
       throw new ValidationError('Uploaded invoice reference not found', [
         { field: 'invoiceId', message: 'Invoice does not exist' },
+      ], 422);
+    }
+    if (invoice.documentType && invoice.documentType !== 'invoice') {
+      throw new ValidationError('Only invoice documents can be attached to product registrations', [
+        { field: 'invoiceId', message: 'Document type must be invoice' },
       ], 422);
     }
     if (invoice.customerId !== targetCustomerId) {
@@ -399,7 +425,18 @@ async function updateRegistration(actor, registrationId, payload) {
       if (!invoice || invoice.customerId !== actor.id) {
         throw new ForbiddenError('Invalid invoice reference');
       }
+      if (invoice.documentType && invoice.documentType !== 'invoice') {
+        throw new ValidationError('Only invoice documents can be attached to product registrations', [
+          { field: 'invoiceId', message: 'Document type must be invoice' },
+        ], 422);
+      }
+      if (invoice.registeredProductId && invoice.registeredProductId !== reg.id) {
+        throw new ConflictError('This invoice is already linked to another registration');
+      }
       await invoiceRepository.updateById(invoice.id, { registeredProductId: reg.id });
+    }
+    if (reg.invoiceId) {
+      await invoiceRepository.updateById(reg.invoiceId, { registeredProductId: null });
     }
     updates.invoiceId = payload.invoiceId;
   }
@@ -436,6 +473,19 @@ async function verifyRegistration(actor, tenant, registrationId, { decision, rej
 
   if (reg.verificationStatus === REGISTRATION_STATUSES.VERIFIED && decision === 'Verified') {
     return enrichRegistration(reg);
+  }
+  if (reg.verificationStatus === REGISTRATION_STATUSES.REJECTED && decision === REGISTRATION_STATUSES.VERIFIED) {
+    throw new ValidationError('Rejected registrations cannot be re-verified', [
+      { field: 'decision', message: 'Customer must submit a new or corrected registration' },
+    ], 422);
+  }
+  if (reg.verificationStatus === REGISTRATION_STATUSES.VERIFIED && decision === REGISTRATION_STATUSES.REJECTED) {
+    const activeClaim = await claimRepository.findActiveByRegisteredProduct(reg.id);
+    if (activeClaim) {
+      throw new ConflictError(
+        `Cannot reject a verified registration while active claim ${activeClaim.claimNumber} is open`
+      );
+    }
   }
 
   const updates = {

@@ -1,5 +1,10 @@
 const SessionTokenModel = require('../../models/SessionToken.model');
-const { isValidObjectId, serializeDoc } = require('./helpers');
+const {
+  isValidObjectId,
+  assertValidObjectId,
+  serializeDoc,
+  rethrowMongoError,
+} = require('./helpers');
 
 const SERIALIZE_OPTS = {
   objectIdFields: ['userId'],
@@ -7,15 +12,20 @@ const SERIALIZE_OPTS = {
 
 class MongoTokenRepository {
   async create(data) {
-    const created = await SessionTokenModel.create({
-      userId: data.userId,
-      tokenType: data.tokenType,
-      tokenHash: data.tokenHash,
-      expiresAt: data.expiresAt,
-      revokedAt: null,
-      usedAt: null,
-    });
-    return serializeDoc(created, SERIALIZE_OPTS);
+    assertValidObjectId(data.userId, 'userId');
+    try {
+      const created = await SessionTokenModel.create({
+        userId: data.userId,
+        tokenType: data.tokenType,
+        tokenHash: data.tokenHash,
+        expiresAt: data.expiresAt,
+        revokedAt: null,
+        usedAt: null,
+      });
+      return serializeDoc(created, SERIALIZE_OPTS);
+    } catch (err) {
+      rethrowMongoError(err, 'Session token already exists');
+    }
   }
 
   async findActiveByHash(tokenHash, tokenType) {

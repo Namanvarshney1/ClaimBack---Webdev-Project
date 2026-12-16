@@ -19,6 +19,13 @@ const parseReminderWindows = (raw) => {
   return parsed.length > 0 ? Array.from(new Set(parsed)).sort((a, b) => b - a) : [30, 7, 1];
 };
 
+const parsePositiveInt = (raw, fallback, min = 1) => {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return fallback;
+  const parsed = Number.parseInt(String(raw).trim(), 10);
+  if (!Number.isFinite(parsed) || parsed < min) return fallback;
+  return parsed;
+};
+
 const isTestMemoryMode =
   process.env.NODE_ENV === 'test' && process.env.TEST_USE_MONGODB !== 'true';
 
@@ -32,7 +39,7 @@ const resolvedMongoEnabled = isTestMemoryMode
 
 const env = Object.freeze({
   NODE_ENV: process.env.NODE_ENV || 'development',
-  PORT: Number(process.env.PORT || 5000),
+  PORT: parsePositiveInt(process.env.PORT, 5000, 1),
   JWT_ACCESS_SECRET: requireEnv(
     'JWT_ACCESS_SECRET',
     process.env.NODE_ENV === 'test' ? 'test-access-secret-minimum-32-chars-ok' : undefined
@@ -54,11 +61,8 @@ const env = Object.freeze({
     process.env.NODE_ENV === 'test'
       ? false
       : process.env.SCHEDULER_ENABLED !== 'false',
-  SCHEDULER_INTERVAL_MS: Math.max(
-    5000,
-    Number(process.env.SCHEDULER_INTERVAL_MS || 60 * 60 * 1000)
-  ),
-  SCHEDULER_BATCH_SIZE: Math.max(1, Number(process.env.SCHEDULER_BATCH_SIZE || 50)),
+  SCHEDULER_INTERVAL_MS: parsePositiveInt(process.env.SCHEDULER_INTERVAL_MS, 60 * 60 * 1000, 5000),
+  SCHEDULER_BATCH_SIZE: parsePositiveInt(process.env.SCHEDULER_BATCH_SIZE, 50, 1),
   WARRANTY_REMINDER_WINDOWS: parseReminderWindows(process.env.WARRANTY_REMINDER_WINDOWS),
 });
 

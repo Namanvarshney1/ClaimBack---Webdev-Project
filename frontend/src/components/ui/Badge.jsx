@@ -23,10 +23,11 @@ const TONES = {
 
 export function getToneForStatus(status) {
   const s = String(status || '').toLowerCase();
-  if (['active', 'approved', 'resolved', 'verified', 'accepted', 'eligible', 'repair completed', 'repaired', 'completed'].includes(s)) return 'success';
-  if (['pending', 'pending verification', 'under review', 'review', 'expiring', 'more information required', 'on hold', 'requires manual review', 'awaiting parts', 'inspection pending', 'assigned'].includes(s)) return 'warning';
-  if (['suspended', 'deactivated', 'revoked', 'rejected', 'expired', 'declined', 'unable to repair', 'not eligible', 'assignment cancelled'].includes(s)) return 'error';
+  if (['active', 'approved', 'resolved', 'verified', 'accepted', 'eligible', 'repair completed', 'repaired', 'completed', 'valid'].includes(s)) return 'success';
+  if (['pending', 'pending verification', 'under review', 'review', 'expiring', 'more information required', 'on hold', 'requires manual review', 'awaiting parts', 'inspection pending', 'assigned', 'warning'].includes(s)) return 'warning';
+  if (['suspended', 'deactivated', 'revoked', 'rejected', 'expired', 'declined', 'unable to repair', 'not eligible', 'assignment cancelled', 'cancelled', 'voided', 'failed'].includes(s)) return 'error';
   if (['repairing', 'in service', 'service assigned', 'submitted', 'inspection in progress', 'repair in progress', 'replacement recommended'].includes(s)) return 'primary';
+  if (['retired', 'inactive', 'closed', 'idle', 'skipped'].includes(s)) return 'neutral';
   return 'neutral';
 }
 

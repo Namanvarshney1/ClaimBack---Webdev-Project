@@ -692,6 +692,49 @@ describe('ClaimBack MongoDB Integration & Parity', () => {
           const adminAudit = await api(baseUrl, '/audit-logs?limit=20', { token: adminToken });
           assert.equal(adminAudit.status, 200);
           assert.ok(adminAudit.json.data.auditLogs.length > 0);
+
+          // Verify CastError/ObjectId guards & repo parity directly on live Atlas connection
+          const parityRepos = require('./src/repositories');
+          const actorObjId = createdIds.users[0];
+          const backdated = new Date('2025-01-15T10:00:00.000Z');
+          const backdatedAudit = await parityRepos.auditLogRepository.append({
+            actorId: actorObjId,
+            actorRole: 'customer',
+            action: 'PARITY_BACKDATE_CHECK',
+            entityType: 'AuditLog',
+            entityId: 'test',
+            description: 'Verify createdAt is preserved on Mongo append',
+            createdAt: backdated,
+          });
+          assert.equal(new Date(backdatedAudit.createdAt).toISOString(), backdated.toISOString());
+
+          await assert.rejects(
+            () =>
+              parityRepos.serviceRequestRepository.updatePairedClaimState({
+                serviceRequestId: 'not-an-object-id',
+                serviceRequestUpdates: {},
+                claimId: 'not-an-object-id',
+                claimUpdates: {},
+              }),
+            (err) => err && err.statusCode === 422
+          );
+
+          await assert.rejects(
+            () =>
+              parityRepos.claimActivityRepository.create({
+                claimId: 'not-an-object-id',
+                actorId: actorObjId,
+                actorRole: 'customer',
+                activityType: 'TEST',
+                description: 'Should fail cleanly with 422 ValidationError',
+              }),
+            (err) => err && err.statusCode === 422
+          );
+
+          const updatedJob = await parityRepos.scheduledJobRepository.updateById('warranty_expiry_reminder', {
+            lastResult: 'idle',
+          });
+          assert.ok(updatedJob && updatedJob.jobKey === 'warranty_expiry_reminder');
         } finally {
           // Non-destructive cleanup: delete only records created during this test tag
           try {

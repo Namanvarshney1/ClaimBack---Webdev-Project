@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const {
   CLAIM_STATUS_LIST,
   CLAIM_STATUSES,
+  CLAIM_ISSUE_CATEGORIES,
   ELIGIBILITY_RESULTS,
 } = require('../config/constants');
 
@@ -35,6 +36,7 @@ const claimSchema = new mongoose.Schema(
     issueCategory: {
       type: String,
       required: true,
+      enum: CLAIM_ISSUE_CATEGORIES,
       trim: true,
     },
     description: {
@@ -124,6 +126,9 @@ const claimSchema = new mongoose.Schema(
 claimSchema.index({ claimNumber: 1 }, { unique: true });
 claimSchema.index({ customerId: 1, createdAt: -1 });
 claimSchema.index({ manufacturerId: 1, status: 1 });
+claimSchema.index({ retailerId: 1, createdAt: -1 });
+claimSchema.index({ submittedAt: -1 });
+claimSchema.index({ createdAt: -1 });
 claimSchema.index({ assignedServiceCenterId: 1, status: 1 });
 claimSchema.index({ registeredProductId: 1, status: 1 });
 

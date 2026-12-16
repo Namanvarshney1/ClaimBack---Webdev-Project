@@ -1,6 +1,7 @@
 const path = require('path');
 const {
   ROLES,
+  ACCOUNT_STATUSES,
   REGISTRATION_STATUSES,
   INVOICE_ALLOWED_EXTENSIONS,
   INVOICE_ALLOWED_MIMES,
@@ -93,9 +94,9 @@ async function uploadInvoice(actor, tenant, file, { customerId } = {}) {
     resolvedBusinessId = tenant.businessId;
     if (customerId) {
       const cust = await userRepository.findById(customerId);
-      if (!cust) {
-        throw new ValidationError('Target customer not found', [
-          { field: 'customerId', message: 'Customer does not exist' },
+      if (!cust || cust.role !== ROLES.CUSTOMER || cust.accountStatus !== ACCOUNT_STATUSES.ACTIVE) {
+        throw new ValidationError('Target customer not found or inactive', [
+          { field: 'customerId', message: 'Customer must be an active customer account' },
         ], 422);
       }
       resolvedCustomerId = cust.id;
@@ -109,18 +110,24 @@ async function uploadInvoice(actor, tenant, file, { customerId } = {}) {
     buffer: file.buffer,
   });
 
-  const invoice = await invoiceRepository.create({
-    documentType: 'invoice',
-    uploadedBy: actor.id,
-    customerId: resolvedCustomerId,
-    businessId: resolvedBusinessId,
-    registeredProductId: null,
-    fileStorageKey: storageKey,
-    originalFileName: sanitizeDisplayFileName(file.originalname),
-    mimeType: file.mimetype,
-    fileSize: file.size,
-    verificationStatus: REGISTRATION_STATUSES.PENDING_VERIFICATION,
-  });
+  let invoice;
+  try {
+    invoice = await invoiceRepository.create({
+      documentType: 'invoice',
+      uploadedBy: actor.id,
+      customerId: resolvedCustomerId,
+      businessId: resolvedBusinessId,
+      registeredProductId: null,
+      fileStorageKey: storageKey,
+      originalFileName: sanitizeDisplayFileName(file.originalname),
+      mimeType: file.mimetype,
+      fileSize: file.size,
+      verificationStatus: REGISTRATION_STATUSES.PENDING_VERIFICATION,
+    });
+  } catch (err) {
+    await storageService.deleteObject(storageKey).catch(() => {});
+    throw err;
+  }
 
   return sanitizeInvoice(invoice);
 }
@@ -137,19 +144,25 @@ async function uploadClaimEvidence(actor, tenant, file) {
     buffer: file.buffer,
   });
 
-  const evidence = await invoiceRepository.create({
-    documentType: 'claim_evidence',
-    uploadedBy: actor.id,
-    customerId: actor.role === ROLES.CUSTOMER ? actor.id : actor.id,
-    businessId: tenant?.businessId || null,
-    registeredProductId: null,
-    claimId: null,
-    fileStorageKey: storageKey,
-    originalFileName: sanitizeDisplayFileName(file.originalname),
-    mimeType: file.mimetype,
-    fileSize: file.size,
-    verificationStatus: REGISTRATION_STATUSES.PENDING_VERIFICATION,
-  });
+  let evidence;
+  try {
+    evidence = await invoiceRepository.create({
+      documentType: 'claim_evidence',
+      uploadedBy: actor.id,
+      customerId: actor.role === ROLES.CUSTOMER ? actor.id : actor.id,
+      businessId: tenant?.businessId || null,
+      registeredProductId: null,
+      claimId: null,
+      fileStorageKey: storageKey,
+      originalFileName: sanitizeDisplayFileName(file.originalname),
+      mimeType: file.mimetype,
+      fileSize: file.size,
+      verificationStatus: REGISTRATION_STATUSES.PENDING_VERIFICATION,
+    });
+  } catch (err) {
+    await storageService.deleteObject(storageKey).catch(() => {});
+    throw err;
+  }
 
   return sanitizeInvoice(evidence);
 }
@@ -267,8 +280,21 @@ async function removeInvoice(actor, invoiceId) {
     ], 422);
   }
 
-  await storageService.deleteObject(invoice.fileStorageKey);
   await invoiceRepository.deleteById(invoice.id);
+  await storageService.deleteObject(invoice.fileStorageKey).catch(() => {});
+
+  await auditLogService.recordAudit({
+    actor,
+    businessId: invoice.businessId || null,
+    action: 'DOCUMENT_DELETED',
+    entityType: 'InvoiceDocument',
+    entityId: invoice.id,
+    description: `Deleted document ${invoice.originalFileName} (${invoice.documentType || 'invoice'})`,
+    before: {
+      originalFileName: invoice.originalFileName,
+      documentType: invoice.documentType || 'invoice',
+    },
+  });
 }
 
 module.exports = {

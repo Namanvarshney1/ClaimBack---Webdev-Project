@@ -6,12 +6,15 @@ const {
   WARRANTY_STATUSES,
   PRODUCT_STATUSES,
   ELIGIBILITY_RESULTS,
+  RELATIONSHIP_TYPES,
+  RELATIONSHIP_STATUSES,
 } = require('../../config/constants');
 const {
   warrantyPolicyRepository,
   productRepository,
   businessRepository,
   registrationRepository,
+  relationshipRepository,
 } = require('../../repositories');
 const { sanitizeWarrantyPolicy } = require('../../utils/sanitize');
 const auditLogService = require('../auditLogs/auditLog.service');
@@ -93,7 +96,7 @@ async function validateOwnedProducts(manufacturerId, productIds) {
   }
 }
 
-async function createPolicy(manufacturerId, payload) {
+async function createPolicy(manufacturerId, payload, actor = null) {
   const existing = await warrantyPolicyRepository.findByManufacturerAndCode(
     manufacturerId,
     payload.policyCode
@@ -125,8 +128,9 @@ async function createPolicy(manufacturerId, payload) {
 
   const mfg = await businessRepository.findById(manufacturerId);
   await auditLogService.recordAudit({
+    actor,
     businessId: manufacturerId,
-    actorRole: ROLES.MANUFACTURER,
+    actorRole: actor?.role || ROLES.MANUFACTURER,
     action: 'WARRANTY_POLICY_CREATED',
     entityType: 'WarrantyPolicy',
     entityId: policy.id,
@@ -177,6 +181,23 @@ async function listPolicies(actor, tenant, query) {
         throw new ForbiddenError('This product is currently unavailable');
       }
 
+      if (actor.role === ROLES.RETAILER) {
+        if (!tenant?.businessId || tenant.business?.status !== BUSINESS_STATUSES.ACTIVE) {
+          throw new ForbiddenError('Active retailer workspace membership is required');
+        }
+        if (product.status !== PRODUCT_STATUSES.ACTIVE || product.isVisible === false) {
+          throw new ForbiddenError('This product is currently unavailable');
+        }
+        const rel = await relationshipRepository.findExisting(
+          product.manufacturerId,
+          tenant.businessId,
+          RELATIONSHIP_TYPES.MANUFACTURER_TO_RETAILER
+        );
+        if (!rel || rel.status !== RELATIONSHIP_STATUSES.ACTIVE) {
+          throw new ForbiddenError('Product manufacturer is not authorized for your retailer workspace');
+        }
+      }
+
       const { manufacturer: mfg, policies: eligible } =
         await listEligibleActivePoliciesForProduct(product);
 
@@ -207,21 +228,40 @@ async function getPolicyById(actor, tenant, policyId) {
     throw new NotFoundError('Warranty policy not found');
   }
 
+  const mfg = await businessRepository.findById(policy.manufacturerId);
+
   if (actor.role === ROLES.MANUFACTURER) {
     if (policy.manufacturerId !== tenant?.businessId) {
       throw new ForbiddenError('You cannot access another manufacturer’s warranty policy');
     }
+  } else if (actor.role === ROLES.RETAILER) {
+    if (!tenant?.businessId || tenant.business?.status !== BUSINESS_STATUSES.ACTIVE) {
+      throw new ForbiddenError('Active retailer workspace membership is required');
+    }
+    const rel = await relationshipRepository.findExisting(
+      policy.manufacturerId,
+      tenant.businessId,
+      RELATIONSHIP_TYPES.MANUFACTURER_TO_RETAILER
+    );
+    if (!rel || rel.status !== RELATIONSHIP_STATUSES.ACTIVE) {
+      throw new ForbiddenError('Warranty policy is not authorized for your retailer workspace');
+    }
+    if (policy.status !== WARRANTY_POLICY_STATUSES.ACTIVE) {
+      throw new ForbiddenError('Policy is not active');
+    }
   } else if (actor.role !== ROLES.SUPER_ADMIN) {
+    if (!mfg || mfg.status !== BUSINESS_STATUSES.ACTIVE) {
+      throw new ForbiddenError('Manufacturer workspace is not currently active');
+    }
     if (policy.status !== WARRANTY_POLICY_STATUSES.ACTIVE) {
       throw new ForbiddenError('Policy is not active');
     }
   }
 
-  const mfg = await businessRepository.findById(policy.manufacturerId);
   return sanitizeWarrantyPolicy(policy, mfg);
 }
 
-async function updatePolicy(manufacturerId, policyId, payload) {
+async function updatePolicy(manufacturerId, policyId, payload, actor = null) {
   const policy = await warrantyPolicyRepository.findById(policyId);
   if (!policy) {
     throw new NotFoundError('Warranty policy not found');
@@ -232,6 +272,14 @@ async function updatePolicy(manufacturerId, policyId, payload) {
 
   if (payload.productIds) {
     await validateOwnedProducts(manufacturerId, payload.productIds);
+  }
+
+  const nextProductIds = payload.productIds !== undefined ? payload.productIds : (policy.productIds || []);
+  const nextCategory = payload.category !== undefined ? String(payload.category || '').trim() : String(policy.category || '').trim();
+  if (nextProductIds.length === 0 && !nextCategory) {
+    throw new ValidationError('Policy must target at least one product or a product category', [
+      { field: 'productIds', message: 'Select products or specify a product category' },
+    ], 422);
   }
 
   const nextEffectiveFrom = payload.effectiveFrom || policy.effectiveFrom;
@@ -256,8 +304,9 @@ async function updatePolicy(manufacturerId, policyId, payload) {
 
   const mfg = await businessRepository.findById(manufacturerId);
   await auditLogService.recordAudit({
+    actor,
     businessId: manufacturerId,
-    actorRole: ROLES.MANUFACTURER,
+    actorRole: actor?.role || ROLES.MANUFACTURER,
     action: 'WARRANTY_POLICY_UPDATED',
     entityType: 'WarrantyPolicy',
     entityId: updated.id,
@@ -268,7 +317,7 @@ async function updatePolicy(manufacturerId, policyId, payload) {
   return sanitizeWarrantyPolicy(updated, mfg);
 }
 
-async function updatePolicyStatus(manufacturerId, policyId, { status }) {
+async function updatePolicyStatus(manufacturerId, policyId, { status }, actor = null) {
   const policy = await warrantyPolicyRepository.findById(policyId);
   if (!policy) {
     throw new NotFoundError('Warranty policy not found');
@@ -281,8 +330,9 @@ async function updatePolicyStatus(manufacturerId, policyId, { status }) {
   const updated = await warrantyPolicyRepository.updateById(policyId, { status });
   const mfg = await businessRepository.findById(manufacturerId);
   await auditLogService.recordAudit({
+    actor,
     businessId: manufacturerId,
-    actorRole: ROLES.MANUFACTURER,
+    actorRole: actor?.role || ROLES.MANUFACTURER,
     action: 'WARRANTY_POLICY_STATUS_UPDATED',
     entityType: 'WarrantyPolicy',
     entityId: updated.id,

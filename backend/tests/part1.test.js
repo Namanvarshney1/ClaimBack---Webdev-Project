@@ -347,4 +347,49 @@ describe('ClaimBack Part 1 — Foundation & User Management API', () => {
     const blockedMe = await request('/auth/me', { token: custToken });
     assert.equal(blockedMe.status, 403);
   });
+
+  it('blocks role-mismatched business creation, last-admin self-demotion, and revokes refresh sessions on password change', async () => {
+    const retailerLogin = await request('/auth/login', {
+      method: 'POST',
+      body: { email: 'retailer@circuitlane.demo', password: 'ClaimBack@2026' },
+    });
+    assert.equal(retailerLogin.status, 200);
+    const retailerToken = retailerLogin.json.data.accessToken;
+    const retailerCookie = extractCookieHeader(retailerLogin.setCookie);
+
+    // Retailer cannot create a Manufacturer workspace
+    const wrongBiz = await request('/businesses', {
+      method: 'POST',
+      token: retailerToken,
+      body: {
+        name: 'Rogue Mfg Workspace',
+        businessType: 'Manufacturer',
+        email: 'roguemfg@claimback.demo',
+        country: 'USA',
+      },
+    });
+    assert.equal(wrongBiz.status, 403);
+
+    // Last active Business Admin cannot demote themselves
+    const demoteSelf = await request('/memberships/mem_circuitlane_daniel', {
+      method: 'PATCH',
+      token: retailerToken,
+      body: { role: 'Member' },
+    });
+    assert.equal(demoteSelf.status, 422);
+
+    // Password change revokes active refresh sessions
+    const pwdChange = await request('/auth/change-password', {
+      method: 'PATCH',
+      token: retailerToken,
+      body: { currentPassword: 'ClaimBack@2026', newPassword: 'NewClaimPassword@2026' },
+    });
+    assert.equal(pwdChange.status, 200);
+
+    const oldRefresh = await request('/auth/refresh', {
+      method: 'POST',
+      headers: { Cookie: retailerCookie },
+    });
+    assert.equal(oldRefresh.status, 401);
+  });
 });

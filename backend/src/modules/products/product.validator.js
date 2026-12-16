@@ -3,6 +3,7 @@ const {
   PRODUCT_STATUS_LIST,
   SERIAL_UNIQUENESS_SCOPE_LIST,
 } = require('../../config/constants');
+const { isSafeRegexPattern } = require('../../utils/regex');
 
 const serialRulesSchema = z
   .object({
@@ -14,16 +15,7 @@ const serialRulesSchema = z
       .max(120)
       .optional()
       .default('')
-      .refine((val) => {
-        if (!val) return true;
-        try {
-          // Validate regex syntax safely
-          new RegExp(val);
-          return true;
-        } catch {
-          return false;
-        }
-      }, 'Serial pattern must be a valid regular expression'),
+      .refine((val) => isSafeRegexPattern(val), 'Serial pattern must be a safe, valid regular expression'),
     exampleFormat: z.string().trim().max(80).optional().default(''),
   })
   .optional();

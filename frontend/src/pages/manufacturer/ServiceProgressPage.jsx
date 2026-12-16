@@ -9,8 +9,10 @@ import { Select } from '../../components/ui/Select';
 import { Table } from '../../components/ui/Table';
 import { ErrorState } from '../../components/ui/States';
 import { serviceRequestsApi } from '../../api/serviceRequests.api';
+import { useAuth } from '../../context/AuthContext';
 
 export function ServiceProgressPage() {
+  const { activeBusiness } = useAuth();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -28,7 +30,7 @@ export function ServiceProgressPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, assignmentStatus]);
+  }, [search, assignmentStatus, activeBusiness?.id]);
 
   useEffect(() => {
     loadRequests();

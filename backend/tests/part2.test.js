@@ -585,4 +585,77 @@ describe('ClaimBack Part 2 — Product & Warranty Management API', () => {
     assert.ok(!polIds.includes(polInactive.json.data.policy.id));
     assert.ok(!polIds.includes(polFuture.json.data.policy.id));
   });
+
+  it('blocks ReDoS serial regexes, cross-tenant retailer policy enumeration, and invalid document types on registration', async () => {
+    const mfgLogin = await request('/auth/login', {
+      method: 'POST',
+      body: { email: 'manufacturer@veridian.demo', password: 'ClaimBack@2026' },
+    });
+    const mfgVeridianToken = mfgLogin.json.data.accessToken;
+
+    const retailerLogin = await request('/auth/login', {
+      method: 'POST',
+      body: { email: 'retailer@circuitlane.demo', password: 'ClaimBack@2026' },
+    });
+    const retailerToken = retailerLogin.json.data.accessToken;
+
+    const custLogin = await request('/auth/login', {
+      method: 'POST',
+      body: { email: 'customer@claimback.demo', password: 'ClaimBack@2026' },
+    });
+    const custToken = custLogin.json.data.accessToken;
+
+    // ReDoS nested quantifier regex rejected cleanly
+    const redosProduct = await request('/products', {
+      method: 'POST',
+      token: mfgVeridianToken,
+      body: {
+        name: 'Veridian Acoustic Pro',
+        brand: 'Veridian',
+        category: 'Audio',
+        modelNumber: 'VER-REDOS-01',
+        description: 'Testing ReDoS serial pattern protection',
+        serialNumberRules: { required: true, pattern: '^(a+)+$' },
+      },
+    });
+    assert.equal(redosProduct.status, 422);
+
+    // Retailer CircuitLane (only linked to NovaTech) cannot inspect Veridian policy
+    const veridianPolRes = await request('/warranties/policies?limit=20', {
+      token: mfgVeridianToken,
+    });
+    const veridianPolicyId = veridianPolRes.json.data.policies[0].id;
+    const retailerCrossPol = await request(`/warranties/policies/${veridianPolicyId}`, {
+      token: retailerToken,
+    });
+    assert.equal(retailerCrossPol.status, 403);
+
+    // Claim evidence upload cannot be attached as registration invoiceId
+    const evForm = new FormData();
+    evForm.append(
+      'file',
+      new Blob([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], {
+        type: 'image/png',
+      }),
+      'damage.png'
+    );
+    const evUpload = await request('/files/claim-evidence', {
+      method: 'POST',
+      token: custToken,
+      body: evForm,
+    });
+    assert.equal(evUpload.status, 201);
+
+    const invalidReg = await request('/registrations', {
+      method: 'POST',
+      token: custToken,
+      body: {
+        productId: 'prd_novabook_15',
+        serialNumber: 'NB15-INVALID-DOC-01',
+        purchaseDate: '2026-10-01',
+        invoiceId: evUpload.json.data.file.id,
+      },
+    });
+    assert.equal(invalidReg.status, 422);
+  });
 });

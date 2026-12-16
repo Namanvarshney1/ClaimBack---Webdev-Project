@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { filesApi } from '../../api/files.api';
 import { Button } from '../ui/Button';
 import { Alert } from '../ui/Alert';
@@ -10,6 +10,7 @@ export function EvidenceUploader({
   label = 'Supporting Evidence (Images or PDF, max 5 MB each)',
   maxFiles = 5,
 }) {
+  const inputId = useId();
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -26,24 +27,30 @@ export function EvidenceUploader({
 
     setError('');
     setUploading(true);
+    const nextFiles = [...files];
     try {
-      const nextFiles = [...files];
       for (const file of selected) {
         const res = await filesApi.uploadClaimEvidence(file);
         if (res.data?.file) {
           nextFiles.push(res.data.file);
         }
       }
-      onChange?.(nextFiles);
     } catch (err) {
       setError(err.errors?.[0]?.message || err.message || 'Failed to upload supporting evidence.');
     } finally {
+      if (nextFiles.length !== files.length) {
+        onChange?.(nextFiles);
+      }
       setUploading(false);
     }
   }
 
-  function handleRemove(fileId) {
+  async function handleRemove(fileId) {
+    const target = files.find((f) => f.id === fileId);
     onChange?.(files.filter((f) => f.id !== fileId));
+    if (target && !target.claimId && !target.registeredProductId) {
+      filesApi.deleteFile(fileId).catch(() => {});
+    }
   }
 
   return (
@@ -58,7 +65,8 @@ export function EvidenceUploader({
             multiple
             onChange={handleFileSelect}
             className="sr-only"
-            id="claim-evidence-upload-input"
+            id={inputId}
+            data-testid="evidence-upload-input"
           />
           <Button
             type="button"

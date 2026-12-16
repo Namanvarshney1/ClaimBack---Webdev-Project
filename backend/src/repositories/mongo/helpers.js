@@ -16,6 +16,15 @@ function toObjectId(id) {
   return new mongoose.Types.ObjectId(String(id).trim());
 }
 
+function assertValidObjectId(id, field = 'id', message = null) {
+  if (!isValidObjectId(id)) {
+    throw new ValidationError(message || `Invalid ${field} identifier`, [
+      { field, message: `Invalid ${field} format` },
+    ], 422);
+  }
+  return String(id).trim();
+}
+
 function escapeRegex(value) {
   return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -78,6 +87,12 @@ function rethrowMongoError(err, duplicateMessage = 'Duplicate record already exi
       { field: dupField, message: `${dupField} must be unique` },
     ]);
   }
+  if (err.name === 'CastError') {
+    const field = err.path || 'id';
+    throw new ValidationError(`Invalid value for ${field}`, [
+      { field, message: `Invalid ${field} format` },
+    ], 422);
+  }
   if (err.name === 'ValidationError') {
     const issues = Object.values(err.errors || {}).map((e) => ({
       field: e.path || 'body',
@@ -100,6 +115,7 @@ async function nextSequence(counterKey) {
 module.exports = {
   isValidObjectId,
   toObjectId,
+  assertValidObjectId,
   escapeRegex,
   buildUtcDateFilter,
   serializeDoc,

@@ -100,6 +100,8 @@ const warrantyPolicySchema = new mongoose.Schema(
 );
 
 warrantyPolicySchema.index({ manufacturerId: 1, policyCode: 1 }, { unique: true });
+warrantyPolicySchema.index({ manufacturerId: 1, status: 1, createdAt: -1 });
+warrantyPolicySchema.index({ productIds: 1 });
 
 module.exports =
   mongoose.models.WarrantyPolicy || mongoose.model('WarrantyPolicy', warrantyPolicySchema);

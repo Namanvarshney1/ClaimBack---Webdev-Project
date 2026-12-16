@@ -7,7 +7,7 @@ import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Table } from '../../components/ui/Table';
 import { Modal } from '../../components/ui/Modal';
-import { ErrorState } from '../../components/ui/States';
+import { ErrorState, LoadingState, EmptyState } from '../../components/ui/States';
 import { auditLogsApi } from '../../api/auditLogs.api';
 import { businessesApi } from '../../api/businesses.api';
 import { ExportCsvButton } from '../../components/part4/ExportCsvButton';
@@ -45,7 +45,7 @@ function formatDateTime(value) {
 }
 
 export function AuditLogsPage() {
-  const { user } = useAuth();
+  const { user, activeBusiness } = useAuth();
   const isSuperAdmin = user?.role === 'super_admin';
 
   const [logs, setLogs] = useState([]);
@@ -95,7 +95,7 @@ export function AuditLogsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, actionFilter, entityType, businessId, fromDate, toDate, sortOrder, page, isSuperAdmin]);
+  }, [search, actionFilter, entityType, businessId, fromDate, toDate, sortOrder, page, isSuperAdmin, activeBusiness?.id]);
 
   useEffect(() => {
     loadLogs();
@@ -295,7 +295,14 @@ export function AuditLogsPage() {
             </div>
 
             <div className="md:hidden space-y-gutter-md">
-              {logs.map((row) => (
+              {loading && <LoadingState label="Loading audit trail..." />}
+              {!loading && logs.length === 0 && (
+                <EmptyState
+                  title="No audit entries found"
+                  description="Audit records matching your active filters will appear here."
+                />
+              )}
+              {!loading && logs.map((row) => (
                 <Card key={row.id}>
                   <div className="flex items-start justify-between gap-gutter-sm">
                     <div>

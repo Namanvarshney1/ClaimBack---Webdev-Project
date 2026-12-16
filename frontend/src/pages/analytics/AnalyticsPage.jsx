@@ -90,7 +90,7 @@ export function AnalyticsPage() {
     } finally {
       setLoading(false);
     }
-  }, [preset, appliedCustom]);
+  }, [preset, appliedCustom, activeBusiness?.id]);
 
   useEffect(() => {
     if (preset !== 'custom') {

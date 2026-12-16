@@ -65,16 +65,22 @@ class MemoryRegistrationRepository {
     // Sort newest first
     filtered.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.max(1, Number(limit) || 20);
     const total = filtered.length;
-    const start = (page - 1) * limit;
-    const items = filtered.slice(start, start + limit);
-    return { items, total, page, limit };
+    const start = (safePage - 1) * safeLimit;
+    const items = filtered.slice(start, start + safeLimit);
+    return { items, total, page: safePage, limit: safeLimit };
   }
 
   async nextRegistrationRef() {
     const { registeredProducts } = getStore();
     const year = new Date().getUTCFullYear();
-    const num = 1001 + registeredProducts.length;
+    const existingRefs = new Set(registeredProducts.map((r) => r.registrationRef));
+    let num = 1001 + registeredProducts.length;
+    while (existingRefs.has(`REG-${year}-${num}`)) {
+      num += 1;
+    }
     return `REG-${year}-${num}`;
   }
 

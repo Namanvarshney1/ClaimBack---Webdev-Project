@@ -1,5 +1,10 @@
 const ReminderLogModel = require('../../models/ReminderLog.model');
-const { isValidObjectId, serializeDoc } = require('./helpers');
+const {
+  isValidObjectId,
+  assertValidObjectId,
+  serializeDoc,
+  rethrowMongoError,
+} = require('./helpers');
 
 const SERIALIZE_OPTS = {
   objectIdFields: ['registeredProductId', 'customerId'],
@@ -26,6 +31,8 @@ class MongoReminderLogRepository {
   }
 
   async create(data) {
+    assertValidObjectId(data.registeredProductId, 'registeredProductId');
+    assertValidObjectId(data.customerId, 'customerId');
     const existing = await this.findByDeduplicationKey(data.deduplicationKey);
     if (existing) {
       return existing;
@@ -47,7 +54,7 @@ class MongoReminderLogRepository {
       if (err && err.code === 11000) {
         return this.findByDeduplicationKey(data.deduplicationKey);
       }
-      throw err;
+      rethrowMongoError(err, 'Unable to record warranty reminder log');
     }
   }
 }

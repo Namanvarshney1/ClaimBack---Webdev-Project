@@ -81,6 +81,18 @@ export function ProfileSettingsPage() {
       setPasswordFeedback({ tone: 'error', message: 'Current password is required.' });
       return;
     }
+    if (
+      newPassword.length < 8 ||
+      !/[A-Z]/.test(newPassword) ||
+      !/[a-z]/.test(newPassword) ||
+      !/[0-9]/.test(newPassword)
+    ) {
+      setPasswordFeedback({
+        tone: 'error',
+        message: 'New password must be at least 8 characters and include uppercase, lowercase, and a number.',
+      });
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setPasswordFeedback({ tone: 'error', message: 'New passwords do not match.' });
       return;

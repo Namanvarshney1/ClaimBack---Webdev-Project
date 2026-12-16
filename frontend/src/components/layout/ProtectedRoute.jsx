@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { getDashboardPathForRole, useAuth } from '../../context/AuthContext';
 import { AppShell } from './AppShell';
 import { Button } from '../ui/Button';
@@ -7,6 +7,7 @@ import { LoadingState, PermissionDeniedState } from '../ui/States';
 export function ProtectedRoute({ allowedRoles = [], children }) {
   const { isAuthenticated, initializing, user } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
 
   if (initializing) {
     return (
@@ -29,7 +30,7 @@ export function ProtectedRoute({ allowedRoles = [], children }) {
           action={
             <Button
               variant="secondary"
-              onClick={() => window.location.assign(getDashboardPathForRole(user?.role))}
+              onClick={() => navigate(getDashboardPathForRole(user?.role), { replace: true })}
             >
               Return to your dashboard
             </Button>

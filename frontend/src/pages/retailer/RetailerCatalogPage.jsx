@@ -5,8 +5,10 @@ import { Input } from '../../components/ui/Input';
 import { Badge, getToneForStatus } from '../../components/ui/Badge';
 import { Table } from '../../components/ui/Table';
 import { ErrorState } from '../../components/ui/States';
+import { useAuth } from '../../context/AuthContext';
 
 export function RetailerCatalogPage() {
+  const { activeBusiness } = useAuth();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -27,7 +29,7 @@ export function RetailerCatalogPage() {
 
   useEffect(() => {
     loadCatalog();
-  }, [search]);
+  }, [search, activeBusiness?.id]);
 
   return (
     <AppShell breadcrumb="Authorized Product Catalog" searchQuery={search} onSearchChange={setSearch}>

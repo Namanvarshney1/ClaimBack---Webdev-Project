@@ -76,18 +76,22 @@ async function recordAudit({
   }
 }
 
-async function enrichEntry(entry) {
+async function enrichEntry(entry, viewerRole = ROLES.SUPER_ADMIN) {
   if (!entry) return null;
   const [actorUser, business] = await Promise.all([
     entry.actorId ? userRepository.findById(entry.actorId) : null,
     entry.businessId ? businessRepository.findById(entry.businessId) : null,
   ]);
+  const isSuperAdmin = viewerRole === ROLES.SUPER_ADMIN;
+  const hideCustomerPii = !isSuperAdmin && entry.actorRole === ROLES.CUSTOMER;
   return {
     ...entry,
+    ipAddress: isSuperAdmin ? entry.ipAddress : null,
+    userAgent: isSuperAdmin ? entry.userAgent : null,
     before: entry.previousValues ?? null,
     after: entry.newValues ?? null,
     actorName: actorUser?.fullName || (entry.actorRole === 'system' ? 'System' : 'Unknown'),
-    actorEmail: actorUser?.email || null,
+    actorEmail: hideCustomerPii ? null : (actorUser?.email || null),
     businessName: business?.name || null,
   };
 }
@@ -99,6 +103,9 @@ function resolveAuditScope(actor, tenant, requestedBusinessId = '') {
   if ([ROLES.MANUFACTURER, ROLES.RETAILER, ROLES.SERVICE_CENTER].includes(actor.role)) {
     if (!tenant?.businessId) {
       throw new ForbiddenError('Active business workspace is required to view workspace audit logs');
+    }
+    if (tenant.business?.status && tenant.business.status !== 'Active') {
+      throw new ForbiddenError(`Business workspace is currently ${tenant.business.status}`);
     }
     if (requestedBusinessId && requestedBusinessId !== tenant.businessId) {
       throw new ForbiddenError('You cannot access audit logs for another business workspace');
@@ -134,7 +141,7 @@ async function listAuditLogs(actor, tenant, query = {}) {
 
   const auditLogs = [];
   for (const item of result.items) {
-    auditLogs.push(await enrichEntry(item));
+    auditLogs.push(await enrichEntry(item, actor.role));
   }
 
   return {
@@ -163,7 +170,7 @@ async function getAuditLogById(actor, tenant, id) {
     }
   }
 
-  return enrichEntry(entry);
+  return enrichEntry(entry, actor.role);
 }
 
 module.exports = {

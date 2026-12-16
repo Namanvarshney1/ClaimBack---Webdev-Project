@@ -22,6 +22,7 @@ export function RegisteredProductDetailsPage() {
   const [error, setError] = useState('');
 
   const [eligibility, setEligibility] = useState(null);
+  const [eligError, setEligError] = useState('');
   const [checkingElig, setCheckingElig] = useState(false);
 
   const [correctionOpen, setCorrectionOpen] = useState(false);
@@ -29,6 +30,7 @@ export function RegisteredProductDetailsPage() {
   const [correctionSerial, setCorrectionSerial] = useState('');
   const [correctionSaving, setCorrectionSaving] = useState(false);
   const [correctionError, setCorrectionError] = useState('');
+  const [correctionSuccess, setCorrectionSuccess] = useState('');
 
   async function loadDetails() {
     setLoading(true);
@@ -49,11 +51,12 @@ export function RegisteredProductDetailsPage() {
 
   async function runEligibilityCheck() {
     setCheckingElig(true);
+    setEligError('');
     try {
       const res = await warrantiesApi.checkEligibility({ registeredProductId: id });
       setEligibility(res.data.eligibility);
     } catch (err) {
-      setError(err.message || 'Unable to evaluate warranty eligibility.');
+      setEligError(err.message || 'Unable to evaluate warranty eligibility.');
     } finally {
       setCheckingElig(false);
     }
@@ -62,6 +65,7 @@ export function RegisteredProductDetailsPage() {
   async function handleCorrectionSubmit(e) {
     e.preventDefault();
     setCorrectionError('');
+    setCorrectionSuccess('');
     setCorrectionSaving(true);
     try {
       const res = await registrationsApi.requestCorrection(id, {
@@ -72,6 +76,7 @@ export function RegisteredProductDetailsPage() {
       setCorrectionOpen(false);
       setCorrectionReason('');
       setCorrectionSerial('');
+      setCorrectionSuccess('Correction request submitted for manufacturer review.');
     } catch (err) {
       setCorrectionError(
         err.errors?.[0]?.message || err.message || 'Unable to submit correction request.'
@@ -120,6 +125,9 @@ export function RegisteredProductDetailsPage() {
           Your product registration has been submitted and is currently pending purchase verification.
         </Alert>
       )}
+
+      {correctionSuccess && <Alert tone="success">{correctionSuccess}</Alert>}
+      {eligError && <Alert tone="error">{eligError}</Alert>}
 
       {loading && <LoadingState label="Loading registration record..." />}
       {error && <ErrorState message={error} onRetry={loadDetails} />}
@@ -200,6 +208,21 @@ export function RegisteredProductDetailsPage() {
                 )}
               </div>
             </div>
+
+            {Array.isArray(reg.correctionRequests) && reg.correctionRequests.length > 0 && (
+              <div className="pt-gutter-md border-t border-outline-subtle space-y-gutter-xs">
+                <p className="font-label text-label-sm text-on-surface-muted">Correction Requests</p>
+                {reg.correctionRequests.map((cr, idx) => (
+                  <div
+                    key={cr.id || idx}
+                    className="flex flex-wrap items-center justify-between gap-gutter-sm bg-surface-elevated/60 border border-outline-subtle rounded px-gutter-sm py-1.5 text-body-sm"
+                  >
+                    <span className="text-on-surface">{cr.reason}</span>
+                    <Badge tone={getToneForStatus(cr.status)}>{cr.status || 'Pending'}</Badge>
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
 
           <div className="lg:col-span-4 flex flex-col gap-gutter-lg">

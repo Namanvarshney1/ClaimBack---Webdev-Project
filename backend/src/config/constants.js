@@ -238,6 +238,7 @@ const NOTIFICATION_TYPES = Object.freeze({
   REPAIR_STATUS_CHANGED: 'repair_status_changed',
   SERVICE_REPORT_SUBMITTED: 'service_report_submitted',
   CLAIM_RESOLVED: 'claim_resolved',
+  WARRANTY_EXPIRY_REMINDER: 'warranty_expiry_reminder',
 });
 
 module.exports = {

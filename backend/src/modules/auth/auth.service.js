@@ -108,11 +108,11 @@ async function registerCustomer({ fullName, email, password, phone }) {
 
   await auditLogService.recordAudit({
     actor: user,
-    action: 'AUTH_CUSTOMER_REGISTERED',
-    entityType: 'User',
+    businessId: context.activeBusiness?.id || null,
+    action: 'AUTH_TOKEN_REFRESHED',
+    entityType: 'AuthSession',
     entityId: user.id,
-    description: `Customer account registered (${user.email})`,
-    after: { email: user.email, role: user.role },
+    description: `Access session refreshed with token rotation (${user.email})`,
   });
 
   return {
@@ -207,11 +207,11 @@ async function refreshSession(rawRefreshToken) {
 
   await auditLogService.recordAudit({
     actor: user,
-    action: 'AUTH_CUSTOMER_REGISTERED',
-    entityType: 'User',
+    businessId: context.activeBusiness?.id || null,
+    action: 'AUTH_TOKEN_REFRESHED',
+    entityType: 'AuthSession',
     entityId: user.id,
-    description: `Customer account registered (${user.email})`,
-    after: { email: user.email, role: user.role },
+    description: `Access session refreshed with token rotation (${user.email})`,
   });
 
   return {
@@ -277,6 +277,8 @@ async function resetPassword({ token, newPassword }) {
     throw new AuthenticationError('User account not found');
   }
 
+  assertAccountActive(user);
+
   const passwordHash = await hashPassword(newPassword);
   await userRepository.updateById(user.id, { passwordHash });
   await tokenRepository.markUsedByHash(tokenHash);
@@ -312,13 +314,14 @@ async function changePassword(userId, { currentPassword, newPassword }) {
 
   const passwordHash = await hashPassword(newPassword);
   await userRepository.updateById(user.id, { passwordHash });
+  await tokenRepository.revokeAllForUser(user.id, 'refresh');
 
   await auditLogService.recordAudit({
     actor: user,
     action: 'AUTH_PASSWORD_CHANGED',
     entityType: 'User',
     entityId: user.id,
-    description: 'User updated account password',
+    description: 'User updated account password and active refresh sessions were revoked',
   });
 }
 

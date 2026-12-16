@@ -133,6 +133,14 @@ async function validateAndLinkEvidence(actorId, evidenceIds = [], claimId = null
     if (fileDoc.uploadedBy !== actorId && fileDoc.customerId !== actorId) {
       throw new ForbiddenError('Cannot attach evidence uploaded by another user');
     }
+    if (fileDoc.registeredProductId) {
+      throw new ValidationError('Registration invoices cannot be attached directly as claim evidence', [
+        { field: 'evidenceIds', message: 'Upload dedicated claim evidence documents instead' },
+      ], 422);
+    }
+    if (fileDoc.claimId && (!claimId || fileDoc.claimId !== claimId)) {
+      throw new ConflictError('Evidence document is already attached to another claim');
+    }
     if (claimId && !fileDoc.claimId) {
       await invoiceRepository.updateById(fileDoc.id, { claimId });
     }
@@ -414,8 +422,35 @@ async function updateClaimStatus(actor, tenant, claimId, { status, note, rejecti
   if (status === CLAIM_STATUSES.REJECTED) {
     updates.rejectionReason = rejectionReason;
   }
+  if (status === CLAIM_STATUSES.CANCELLED) {
+    if (!String(note || rejectionReason || '').trim()) {
+      throw new ValidationError('A cancellation reason or note is required', [
+        { field: 'note', message: 'Provide a note or reason when cancelling a claim' },
+      ], 422);
+    }
+    updates.cancellationInfo = {
+      cancelledBy: actor.id,
+      reason: String(note || rejectionReason).trim(),
+      cancelledAt: new Date(),
+    };
+  }
   if (status === CLAIM_STATUSES.ON_HOLD) {
     updates.holdReason = note || 'Placed on hold for verification';
+  }
+  // If an On-Hold claim already has an active service assignment and is rejected/cancelled, cancel that assignment
+  if (
+    claim.status === CLAIM_STATUSES.ON_HOLD &&
+    [CLAIM_STATUSES.REJECTED, CLAIM_STATUSES.CANCELLED].includes(status)
+  ) {
+    const orphanedSr = await serviceRequestRepository.findActiveByClaimId(claim.id);
+    if (orphanedSr) {
+      await serviceRequestRepository.updateById(orphanedSr.id, {
+        assignmentStatus: SERVICE_ASSIGNMENT_STATUSES.CANCELLED,
+        repairStatus: SERVICE_REPAIR_STATUSES.ASSIGNMENT_CANCELLED,
+        declineReason: note || rejectionReason || `Parent claim moved to ${status}`,
+      });
+      updates.assignedServiceCenterId = null;
+    }
   }
   if (status === CLAIM_STATUSES.RESOLVED) {
     updates.resolvedAt = new Date();
@@ -482,6 +517,19 @@ async function reviewClaim(actor, tenant, claimId, { decision, note, rejectionRe
     reason: rejectionReason,
   });
 
+  let assignedServiceCenterIdUpdate;
+  if (claim.status === CLAIM_STATUSES.ON_HOLD && decision === CLAIM_STATUSES.REJECTED) {
+    const orphanedSr = await serviceRequestRepository.findActiveByClaimId(claim.id);
+    if (orphanedSr) {
+      await serviceRequestRepository.updateById(orphanedSr.id, {
+        assignmentStatus: SERVICE_ASSIGNMENT_STATUSES.CANCELLED,
+        repairStatus: SERVICE_REPAIR_STATUSES.ASSIGNMENT_CANCELLED,
+        declineReason: rejectionReason,
+      });
+      assignedServiceCenterIdUpdate = null;
+    }
+  }
+
   const previousStatus = claim.status;
   const reviewDecision = {
     decision,
@@ -491,11 +539,15 @@ async function reviewClaim(actor, tenant, claimId, { decision, note, rejectionRe
     note: note || '',
   };
 
-  const updated = await claimRepository.updateById(claim.id, {
+  const claimPatch = {
     status: decision,
     reviewDecision,
     rejectionReason: decision === CLAIM_STATUSES.REJECTED ? rejectionReason : '',
-  });
+  };
+  if (assignedServiceCenterIdUpdate !== undefined) {
+    claimPatch.assignedServiceCenterId = assignedServiceCenterIdUpdate;
+  }
+  const updated = await claimRepository.updateById(claim.id, claimPatch);
 
   await claimActivityService.recordActivity({
     claimId: claim.id,
@@ -671,6 +723,15 @@ async function cancelClaim(actor, claimId, { reason }) {
   });
 
   const previousStatus = claim.status;
+  const orphanedSr =
+    previousStatus === CLAIM_STATUSES.ON_HOLD
+      ? await serviceRequestRepository.findActiveByClaimId(claim.id)
+      : null;
+  if (orphanedSr) {
+    throw new ValidationError('Claims with an active service center assignment cannot be cancelled directly', [
+      { field: 'status', message: 'An active service assignment already exists for this claim' },
+    ], 422);
+  }
   const updated = await claimRepository.updateById(claim.id, {
     status: CLAIM_STATUSES.CANCELLED,
     cancellationInfo: {

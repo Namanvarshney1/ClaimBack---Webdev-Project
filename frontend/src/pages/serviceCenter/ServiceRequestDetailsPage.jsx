@@ -14,6 +14,35 @@ import { EvidenceUploader } from '../../components/part3/EvidenceUploader';
 import { serviceRequestsApi } from '../../api/serviceRequests.api';
 import { claimsApi } from '../../api/claims.api';
 
+const ALLOWED_REPAIR_NEXT = {
+  Accepted: [
+    'Inspection In Progress',
+    'Awaiting Parts',
+    'Repair In Progress',
+    'Replacement Recommended',
+    'Unable to Repair',
+  ],
+  'Inspection Pending': [
+    'Inspection In Progress',
+    'Awaiting Parts',
+    'Repair In Progress',
+    'Replacement Recommended',
+    'Unable to Repair',
+  ],
+  'Inspection In Progress': [
+    'Awaiting Parts',
+    'Repair In Progress',
+    'Repair Completed',
+    'Replacement Recommended',
+    'Unable to Repair',
+  ],
+  'Awaiting Parts': ['Repair In Progress', 'Replacement Recommended', 'Unable to Repair'],
+  'Repair In Progress': ['Awaiting Parts', 'Repair Completed', 'Replacement Recommended', 'Unable to Repair'],
+  'Repair Completed': [],
+  'Replacement Recommended': [],
+  'Unable to Repair': [],
+};
+
 const REPAIR_UPDATE_OPTIONS = [
   'Inspection In Progress',
   'Awaiting Parts',
@@ -83,10 +112,14 @@ export function ServiceRequestDetailsPage() {
       } else {
         setActivities([]);
       }
-      if (data?.inspectionDetails) {
-        setDiagnosis(data.inspectionDetails.diagnosis || '');
-        setProductCondition(data.inspectionDetails.productCondition || '');
-        setFindings(data.inspectionDetails.findings || '');
+      if (data?.inspectionDetails || data?.diagnosis) {
+        setDiagnosis(data.diagnosis || data.inspectionDetails?.diagnosis || '');
+        setProductCondition(data.inspectionDetails?.productCondition || '');
+        setFindings(data.inspectionDetails?.findings || '');
+      }
+      const allowedNext = ALLOWED_REPAIR_NEXT[data?.repairStatus] || REPAIR_UPDATE_OPTIONS;
+      if (allowedNext.length > 0) {
+        setRepairStatus((prev) => (allowedNext.includes(prev) ? prev : allowedNext[0]));
       }
     } catch (err) {
       setError(err.message || 'Unable to load service request.');
@@ -136,6 +169,10 @@ export function ServiceRequestDetailsPage() {
 
   async function handleInspection(e) {
     e.preventDefault();
+    if (!diagnosis.trim() || !productCondition.trim() || !findings.trim()) {
+      setActionError('Please enter diagnosis, product condition, and technical findings.');
+      return;
+    }
     await runAction(
       () =>
         serviceRequestsApi.submitInspection(id, {
@@ -170,6 +207,10 @@ export function ServiceRequestDetailsPage() {
 
   async function handleFinalReport(e) {
     e.preventDefault();
+    if (reportSummary.trim().length < 5) {
+      setActionError('Please provide a meaningful final report summary (at least 5 characters).');
+      return;
+    }
     const partsUsed = reportPartsText
       .split(',')
       .map((s) => s.trim())
@@ -396,15 +437,18 @@ export function ServiceRequestDetailsPage() {
                     </form>
                   </Card>
 
-                  <Card title="2. Update Repair Progress">
-                    <form onSubmit={handleRepairUpdate} className="space-y-gutter-sm">
-                      <Select
-                        id="sc-repair-status"
-                        label="Repair Status"
-                        value={repairStatus}
-                        onChange={(e) => setRepairStatus(e.target.value)}
-                        options={REPAIR_UPDATE_OPTIONS.map((opt) => ({ value: opt, label: opt }))}
-                      />
+                  {(ALLOWED_REPAIR_NEXT[sr.repairStatus] || REPAIR_UPDATE_OPTIONS).length > 0 && (
+                    <Card title="2. Update Repair Progress">
+                      <form onSubmit={handleRepairUpdate} className="space-y-gutter-sm">
+                        <Select
+                          id="sc-repair-status"
+                          label="Repair Status"
+                          value={repairStatus}
+                          onChange={(e) => setRepairStatus(e.target.value)}
+                          options={(ALLOWED_REPAIR_NEXT[sr.repairStatus] || REPAIR_UPDATE_OPTIONS).map(
+                            (opt) => ({ value: opt, label: opt })
+                          )}
+                        />
                       <Input
                         id="sc-repair-details"
                         label="Repair Work Details"
@@ -431,6 +475,7 @@ export function ServiceRequestDetailsPage() {
                       </Button>
                     </form>
                   </Card>
+                  )}
 
                   <Card
                     title="3. Submit Final Service Report"

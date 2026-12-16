@@ -3,7 +3,11 @@ const warrantyService = require('./warranty.service');
 
 async function createPolicy(req, res, next) {
   try {
-    const policy = await warrantyService.createPolicy(req.tenant.businessId, req.body);
+    const policy = await warrantyService.createPolicy(
+      req.tenant.businessId,
+      req.body,
+      req.user
+    );
     return sendSuccess(res, {
       statusCode: 201,
       message: 'Warranty policy created successfully',
@@ -45,7 +49,8 @@ async function updatePolicy(req, res, next) {
     const policy = await warrantyService.updatePolicy(
       req.tenant.businessId,
       req.params.id,
-      req.body
+      req.body,
+      req.user
     );
     return sendSuccess(res, {
       statusCode: 200,
@@ -62,7 +67,8 @@ async function updatePolicyStatus(req, res, next) {
     const policy = await warrantyService.updatePolicyStatus(
       req.tenant.businessId,
       req.params.id,
-      req.body
+      req.body,
+      req.user
     );
     return sendSuccess(res, {
       statusCode: 200,

@@ -106,6 +106,44 @@ export function PolicyFormModal({ open, onClose, initialPolicy = null, products 
     e.preventDefault();
     setErrorMsg('');
 
+    if (form.name.trim().length < 2) {
+      setErrorMsg('Policy name must be at least 2 characters.');
+      return;
+    }
+    if (!isEditing && form.policyCode.trim().length < 2) {
+      setErrorMsg('Policy code must be at least 2 characters.');
+      return;
+    }
+    const durationNum = Number(form.durationMonths);
+    if (!Number.isInteger(durationNum) || durationNum < 1 || durationNum > 120) {
+      setErrorMsg('Warranty duration must be a whole number between 1 and 120 months.');
+      return;
+    }
+    if (form.productIds.length === 0 && !form.category.trim()) {
+      setErrorMsg('Select at least one covered product or enter a product category.');
+      return;
+    }
+    if (!form.effectiveFrom) {
+      setErrorMsg('Effective from date is required.');
+      return;
+    }
+    if (form.effectiveUntil && new Date(form.effectiveUntil) < new Date(form.effectiveFrom)) {
+      setErrorMsg('Effective until date must be on or after the effective from date.');
+      return;
+    }
+    if (form.terms.trim().length < 5) {
+      setErrorMsg('Policy terms summary must be at least 5 characters.');
+      return;
+    }
+
+    const blankComponentTier = form.coverage.find(
+      (c) => !c.component.trim() && (c.notes.trim() || Number(c.durationMonths) !== 12)
+    );
+    if (blankComponentTier) {
+      setErrorMsg('Every component coverage row must include a component name or be removed.');
+      return;
+    }
+
     const exclusions = form.exclusionsText
       .split('\n')
       .map((s) => s.trim())
@@ -115,7 +153,7 @@ export function PolicyFormModal({ open, onClose, initialPolicy = null, products 
       .filter((c) => c.component.trim())
       .map((c) => ({
         component: c.component.trim(),
-        durationMonths: Number(c.durationMonths),
+        durationMonths: Math.max(1, Number(c.durationMonths) || durationNum),
         notes: (c.notes || '').trim(),
       }));
 

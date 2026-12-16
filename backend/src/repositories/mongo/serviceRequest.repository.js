@@ -3,6 +3,7 @@ const ServiceRequestModel = require('../../models/ServiceRequest.model');
 const ClaimModel = require('../../models/Claim.model');
 const { SERVICE_ASSIGNMENT_STATUSES, SERVICE_REPAIR_STATUSES } = require('../../config/constants');
 const { toUtcDayKey, toUtcMonthKey } = require('../../utils/dateRange');
+const { NotFoundError, ValidationError } = require('../../utils/AppError');
 const {
   isValidObjectId,
   escapeRegex,
@@ -151,7 +152,9 @@ class MongoServiceRequestRepository {
     claimUpdates,
   }) {
     if (!isValidObjectId(serviceRequestId) || !isValidObjectId(claimId)) {
-      throw new Error('Cannot apply paired update: invalid ServiceRequest or Claim identifier');
+      throw new ValidationError('Cannot apply paired update: invalid ServiceRequest or Claim identifier', [
+        { field: 'id', message: 'Invalid ServiceRequest or Claim identifier format' },
+      ], 422);
     }
 
     const session = await mongoose.startSession();
@@ -166,7 +169,7 @@ class MongoServiceRequestRepository {
           { returnDocument: 'after', runValidators: true, session }
         ).lean();
         if (!updatedSr) {
-          throw new Error('Cannot apply paired update: ServiceRequest record was not found');
+          throw new NotFoundError('Cannot apply paired update: ServiceRequest record was not found');
         }
 
         updatedClaim = await ClaimModel.findByIdAndUpdate(
@@ -175,7 +178,7 @@ class MongoServiceRequestRepository {
           { returnDocument: 'after', runValidators: true, session }
         ).lean();
         if (!updatedClaim) {
-          throw new Error('Cannot apply paired update: Claim record was not found');
+          throw new NotFoundError('Cannot apply paired update: Claim record was not found');
         }
       });
 
@@ -184,36 +187,49 @@ class MongoServiceRequestRepository {
         claim: serializeDoc(updatedClaim, CLAIM_SERIALIZE_OPTS),
       };
     } catch (err) {
+      if (err && err.name && (err.name === 'ValidationError' || err.name === 'NotFoundError')) {
+        if (err.errors || err.name === 'CastError') {
+          rethrowMongoError(err, 'Unable to update paired service request and claim state');
+        }
+        throw err;
+      }
       const msg = String(err?.message || '');
       const isStandaloneTxError =
         err?.code === 20 || msg.includes('Transaction numbers are only allowed on a replica set');
-      if (!isStandaloneTxError) throw err;
+      if (!isStandaloneTxError) {
+        rethrowMongoError(err, 'Unable to update paired service request and claim state');
+      }
 
       // Standalone server fallback with snapshot compensation
       const existingSr = await ServiceRequestModel.findById(serviceRequestId).lean();
       const existingClaim = await ClaimModel.findById(claimId).lean();
       if (!existingSr || !existingClaim) {
-        throw new Error('Cannot apply paired update: ServiceRequest or Claim record was not found');
+        throw new NotFoundError('Cannot apply paired update: ServiceRequest or Claim record was not found');
       }
 
-      const nextSr = await ServiceRequestModel.findByIdAndUpdate(
-        serviceRequestId,
-        { $set: serviceRequestUpdates },
-        { returnDocument: 'after', runValidators: true }
-      ).lean();
       try {
-        const nextClaim = await ClaimModel.findByIdAndUpdate(
-          claimId,
-          { $set: claimUpdates },
+        const nextSr = await ServiceRequestModel.findByIdAndUpdate(
+          serviceRequestId,
+          { $set: serviceRequestUpdates },
           { returnDocument: 'after', runValidators: true }
         ).lean();
-        return {
-          serviceRequest: serializeDoc(nextSr, SERIALIZE_OPTS),
-          claim: serializeDoc(nextClaim, CLAIM_SERIALIZE_OPTS),
-        };
-      } catch (claimErr) {
-        await ServiceRequestModel.findByIdAndUpdate(serviceRequestId, { $set: existingSr });
-        throw claimErr;
+        try {
+          const nextClaim = await ClaimModel.findByIdAndUpdate(
+            claimId,
+            { $set: claimUpdates },
+            { returnDocument: 'after', runValidators: true }
+          ).lean();
+          return {
+            serviceRequest: serializeDoc(nextSr, SERIALIZE_OPTS),
+            claim: serializeDoc(nextClaim, CLAIM_SERIALIZE_OPTS),
+          };
+        } catch (claimErr) {
+          const { _id, __v, createdAt, updatedAt, ...rollbackFields } = existingSr;
+          await ServiceRequestModel.findByIdAndUpdate(serviceRequestId, { $set: rollbackFields });
+          rethrowMongoError(claimErr, 'Unable to update paired claim state');
+        }
+      } catch (outerErr) {
+        rethrowMongoError(outerErr, 'Unable to update paired service request state');
       }
     } finally {
       await session.endSession();

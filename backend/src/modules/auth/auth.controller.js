@@ -89,7 +89,8 @@ async function refresh(req, res, next) {
 
 async function logout(req, res, next) {
   try {
-    const rawRefreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
+    const rawRefreshToken =
+      req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken || null;
     await authService.logout(rawRefreshToken);
     clearRefreshCookie(res);
 

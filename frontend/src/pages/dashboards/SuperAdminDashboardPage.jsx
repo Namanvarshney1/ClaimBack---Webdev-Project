@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { businessesApi } from '../../api/businesses.api';
 import { usersApi } from '../../api/users.api';
+import { apiRequest } from '../../api/client';
 import { ROLE_LABELS } from '../../config/navigation';
 import { AppShell } from '../../components/layout/AppShell';
 import { Card, CardHeader } from '../../components/ui/Card';
@@ -13,6 +14,8 @@ import { ErrorState } from '../../components/ui/States';
 export function SuperAdminDashboardPage() {
   const [businesses, setBusinesses] = useState([]);
   const [users, setUsers] = useState([]);
+  const [totals, setTotals] = useState({ businesses: 0, users: 0 });
+  const [runtimeInfo, setRuntimeInfo] = useState({ dataStore: 'mongodb', status: 'Ready' });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -20,12 +23,25 @@ export function SuperAdminDashboardPage() {
     setLoading(true);
     setError('');
     try {
-      const [bizRes, usrRes] = await Promise.all([
+      const [bizRes, usrRes, healthRes] = await Promise.all([
         businessesApi.list({ limit: 50 }),
         usersApi.listUsers({ limit: 50 }),
+        apiRequest('/health').catch(() => null),
       ]);
-      setBusinesses(bizRes.data?.businesses || []);
-      setUsers(usrRes.data?.users || []);
+      const loadedBiz = bizRes.data?.businesses || [];
+      const loadedUsers = usrRes.data?.users || [];
+      setBusinesses(loadedBiz);
+      setUsers(loadedUsers);
+      setTotals({
+        businesses: bizRes.data?.pagination?.total ?? loadedBiz.length,
+        users: usrRes.data?.pagination?.total ?? loadedUsers.length,
+      });
+      if (healthRes?.data) {
+        setRuntimeInfo({
+          dataStore: healthRes.data.dataStore || (healthRes.data.mongodbEnabled ? 'mongodb' : 'memory'),
+          status: healthRes.data.status === 'ok' ? 'Operational' : 'Ready',
+        });
+      }
     } catch (err) {
       setError(err.message || 'Unable to load platform overview.');
     } finally {
@@ -75,7 +91,7 @@ export function SuperAdminDashboardPage() {
           <p className="font-label text-label-md text-on-surface-muted">Total Businesses</p>
           <div className="mt-gutter-xs flex items-baseline justify-between">
             <p className="font-display text-display-lg text-on-surface tabular-nums">
-              {businesses.length}
+              {totals.businesses}
             </p>
             <span className="font-label text-label-sm text-success">
               {activeBusinesses} active
@@ -97,7 +113,7 @@ export function SuperAdminDashboardPage() {
           <p className="font-label text-label-md text-on-surface-muted">Platform Users</p>
           <div className="mt-gutter-xs flex items-baseline justify-between">
             <p className="font-display text-display-lg text-on-surface tabular-nums">
-              {users.length}
+              {totals.users}
             </p>
             <span className="font-label text-label-sm text-success">{activeUsers} active</span>
           </div>
@@ -106,8 +122,10 @@ export function SuperAdminDashboardPage() {
         <Card padding="p-gutter-md">
           <p className="font-label text-label-md text-on-surface-muted">Storage Mode</p>
           <div className="mt-gutter-sm flex items-center justify-between">
-            <span className="font-headline text-headline-sm text-on-surface">In-Memory</span>
-            <Badge tone="primary">Part 1 Ready</Badge>
+            <span className="font-headline text-headline-sm text-on-surface">
+              {runtimeInfo.dataStore === 'mongodb' ? 'MongoDB Atlas' : 'In-Memory'}
+            </span>
+            <Badge tone="success">{runtimeInfo.status}</Badge>
           </div>
         </Card>
       </section>

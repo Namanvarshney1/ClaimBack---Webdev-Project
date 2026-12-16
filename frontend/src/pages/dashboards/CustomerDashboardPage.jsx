@@ -8,6 +8,7 @@ import { AppShell } from '../../components/layout/AppShell';
 import { Button } from '../../components/ui/Button';
 import { Badge, getToneForStatus } from '../../components/ui/Badge';
 import { DeviceThumbnail } from '../../components/ui/DeviceThumbnail';
+import { Alert } from '../../components/ui/Alert';
 
 const OPEN_CLAIM_STATUSES = [
   'Submitted',
@@ -25,22 +26,35 @@ export function CustomerDashboardPage() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [registrations, setRegistrations] = useState([]);
+  const [totalRegisteredCount, setTotalRegisteredCount] = useState(0);
   const [claims, setClaims] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     let active = true;
     async function loadDashboard() {
+      setLoading(true);
+      setLoadError('');
       try {
         const [regRes, claimRes] = await Promise.all([
-          registrationsApi.myProducts({ limit: 20 }),
-          claimsApi.listMyClaims({ limit: 20 }),
+          registrationsApi.myProducts({ limit: 50 }),
+          claimsApi.listMyClaims({ limit: 50 }),
         ]);
         if (active) {
-          setRegistrations(regRes.data?.registrations || []);
+          const loadedRegs = regRes.data?.registrations || [];
+          setRegistrations(loadedRegs);
+          setTotalRegisteredCount(regRes.data?.pagination?.total ?? loadedRegs.length);
           setClaims(claimRes.data?.claims || []);
         }
-      } catch {
-        // Non-blocking dashboard load
+      } catch (err) {
+        if (active) {
+          setLoadError(err.message || 'Unable to load customer dashboard summary.');
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
       }
     }
     loadDashboard();
@@ -51,7 +65,7 @@ export function CustomerDashboardPage() {
 
   const firstName = (user?.fullName || 'Customer').split(' ')[0];
 
-  const totalRegistered = registrations.length;
+  const totalRegistered = totalRegisteredCount || registrations.length;
   const activeWarranties = registrations.filter((r) => r.warrantyStatus === 'Active').length;
   const pendingCount = registrations.filter(
     (r) => r.verificationStatus === 'Pending Verification'
@@ -93,6 +107,7 @@ export function CustomerDashboardPage() {
       onSearchChange={setSearchQuery}
     >
       {/* Welcome Section */}
+      {loadError && <Alert tone="error">{loadError}</Alert>}
       <section className="bg-surface-card border border-outline rounded-md p-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center">
         <div className="lg:col-span-8 flex flex-col gap-gutter-md">
           <div>
@@ -366,7 +381,17 @@ export function CustomerDashboardPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
-          {filteredProducts.map((reg) => (
+          {!loading && filteredProducts.length === 0 ? (
+            <div className="sm:col-span-2 xl:col-span-4 bg-surface-card border border-outline rounded-md p-gutter-lg text-center">
+              <p className="font-title text-title-sm text-on-surface">No registered products found</p>
+              <p className="font-body text-body-sm text-on-surface-muted mt-1">
+                {searchQuery
+                  ? 'Try clearing your search filter or register a new product.'
+                  : 'Register a purchased device to activate your Digital Warranty Pass.'}
+              </p>
+            </div>
+          ) : (
+            filteredProducts.map((reg) => (
             <article
               key={reg.id}
               className="bg-surface-card border border-outline rounded-md overflow-hidden flex flex-col justify-between h-full"
@@ -419,7 +444,8 @@ export function CustomerDashboardPage() {
                 </button>
               </footer>
             </article>
-          ))}
+            ))
+          )}
         </div>
       </section>
     </AppShell>

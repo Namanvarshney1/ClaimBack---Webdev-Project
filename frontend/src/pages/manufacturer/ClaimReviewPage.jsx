@@ -69,8 +69,8 @@ export function ClaimReviewPage({ backPath = '/manufacturer/claims' }) {
           )
           .map((r) => r.targetBusiness);
         setAuthorizedServiceCenters(scPartners);
-        if (scPartners.length > 0 && !selectedServiceCenterId) {
-          setSelectedServiceCenterId(scPartners[0].id);
+        if (scPartners.length > 0) {
+          setSelectedServiceCenterId((prev) => prev || scPartners[0].id);
         }
       }
     } catch (err) {
@@ -78,7 +78,7 @@ export function ClaimReviewPage({ backPath = '/manufacturer/claims' }) {
     } finally {
       setLoading(false);
     }
-  }, [id, user?.role, activeBusiness?.id, selectedServiceCenterId]);
+  }, [id, user?.role, activeBusiness?.id]);
 
   useEffect(() => {
     loadCase();
@@ -187,7 +187,7 @@ export function ClaimReviewPage({ backPath = '/manufacturer/claims' }) {
     isManufacturerOrAdmin &&
     ['Submitted', 'Under Review', 'On Hold'].includes(claim?.status);
   const canAssignService =
-    isManufacturerOrAdmin &&
+    user?.role === 'manufacturer' &&
     claim?.status === 'Approved' &&
     !claim?.activeServiceRequest;
   const canConfirmResolved =
@@ -326,7 +326,9 @@ export function ClaimReviewPage({ backPath = '/manufacturer/claims' }) {
                       <div className="bg-surface-elevated/60 border border-outline-subtle rounded p-gutter-sm">
                         <p className="font-label text-label-sm text-secondary">Inspection Diagnosis</p>
                         <p className="text-on-surface mt-0.5">
-                          {claim.activeServiceRequest.inspectionDetails.diagnosis}
+                          {claim.activeServiceRequest.diagnosis ||
+                            claim.activeServiceRequest.inspectionDetails.diagnosis ||
+                            'Recorded'}
                         </p>
                         <p className="text-on-surface-muted text-label-sm mt-1">
                           Findings: {claim.activeServiceRequest.inspectionDetails.findings}

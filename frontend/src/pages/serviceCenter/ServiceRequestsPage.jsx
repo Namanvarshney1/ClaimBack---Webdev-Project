@@ -7,8 +7,9 @@ import { Badge, getToneForStatus } from '../../components/ui/Badge';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Table } from '../../components/ui/Table';
-import { ErrorState } from '../../components/ui/States';
+import { ErrorState, LoadingState, EmptyState } from '../../components/ui/States';
 import { serviceRequestsApi } from '../../api/serviceRequests.api';
+import { useAuth } from '../../context/AuthContext';
 import { ExportCsvButton } from '../../components/part4/ExportCsvButton';
 
 function formatDate(d) {
@@ -26,24 +27,33 @@ export function ServiceRequestsPage({
   subtitle = 'Accept or decline manufacturer dispatches, record inspections, update repair progress, and submit final reports.',
   initialFilter = '',
 }) {
+  const { activeBusiness } = useAuth();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [assignmentStatus, setAssignmentStatus] = useState(initialFilter);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, totalPages: 1 });
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const res = await serviceRequestsApi.list({ search, assignmentStatus, limit: 30 });
+      const res = await serviceRequestsApi.list({
+        search,
+        assignmentStatus,
+        page,
+        limit: 15,
+      });
       setRequests(res.data?.serviceRequests || []);
+      setPagination(res.data?.pagination || { total: 0, page: 1, totalPages: 1 });
     } catch (err) {
       setError(err.message || 'Unable to load assigned service requests.');
     } finally {
       setLoading(false);
     }
-  }, [search, assignmentStatus]);
+  }, [search, assignmentStatus, page, activeBusiness?.id]);
 
   useEffect(() => {
     setAssignmentStatus(initialFilter);
@@ -182,7 +192,14 @@ export function ServiceRequestsPage({
             </div>
 
             <div className="md:hidden space-y-gutter-md">
-              {requests.map((row) => (
+              {loading && <LoadingState label="Loading service requests..." />}
+              {!loading && requests.length === 0 && (
+                <EmptyState
+                  title="No service requests in this view"
+                  description="Requests assigned by authorized manufacturers will appear here."
+                />
+              )}
+              {!loading && requests.map((row) => (
                 <Card key={row.id}>
                   <div className="flex items-start justify-between gap-gutter-sm">
                     <div>
@@ -207,6 +224,32 @@ export function ServiceRequestsPage({
                 </Card>
               ))}
             </div>
+
+            {pagination.totalPages > 1 && (
+              <div className="flex items-center justify-between">
+                <span className="font-body text-body-sm text-on-surface-muted">
+                  Page {pagination.page} of {pagination.totalPages} ({pagination.total} requests)
+                </span>
+                <div className="flex gap-gutter-xs">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => p - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page >= pagination.totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>

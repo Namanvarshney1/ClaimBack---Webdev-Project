@@ -1,6 +1,9 @@
-export function Card({ className = '', padding = 'p-gutter-lg', children }) {
+export function Card({ title, subtitle, action, className = '', padding = 'p-gutter-lg', children }) {
   return (
     <section className={`bg-surface-card border border-outline rounded-md ${padding} ${className}`}>
+      {(title || subtitle || action) && (
+        <CardHeader title={title} subtitle={subtitle} action={action} className="mb-gutter-md" />
+      )}
       {children}
     </section>
   );

@@ -1,6 +1,11 @@
 const NotificationModel = require('../../models/Notification.model');
 const UserModel = require('../../models/User.model');
-const { isValidObjectId, serializeDoc } = require('./helpers');
+const {
+  isValidObjectId,
+  assertValidObjectId,
+  serializeDoc,
+  rethrowMongoError,
+} = require('./helpers');
 
 const SERIALIZE_OPTS = {
   objectIdFields: ['userId', 'businessId'],
@@ -43,21 +48,26 @@ class MongoNotificationRepository {
   }
 
   async create(data) {
-    const created = await NotificationModel.create({
-      userId: data.userId,
-      businessId: isValidObjectId(data.businessId) ? data.businessId : null,
-      type: data.type,
-      title: data.title,
-      message: data.message,
-      relatedEntityType: data.relatedEntityType || 'Claim',
-      relatedEntityId: data.relatedEntityId ? String(data.relatedEntityId) : '',
-      readAt: null,
-      deliveryChannels: data.deliveryChannels || {
-        inApp: { status: 'delivered', deliveredAt: new Date() },
-        email: { status: 'skipped', reason: 'Email provider not configured' },
-      },
-    });
-    return serializeDoc(created, SERIALIZE_OPTS);
+    assertValidObjectId(data.userId, 'userId');
+    try {
+      const created = await NotificationModel.create({
+        userId: data.userId,
+        businessId: isValidObjectId(data.businessId) ? data.businessId : null,
+        type: data.type,
+        title: data.title,
+        message: data.message,
+        relatedEntityType: data.relatedEntityType || 'Claim',
+        relatedEntityId: data.relatedEntityId ? String(data.relatedEntityId) : '',
+        readAt: null,
+        deliveryChannels: data.deliveryChannels || {
+          inApp: { status: 'delivered', deliveredAt: new Date() },
+          email: { status: 'skipped', reason: 'Email provider not configured' },
+        },
+      });
+      return serializeDoc(created, SERIALIZE_OPTS);
+    } catch (err) {
+      rethrowMongoError(err, 'Unable to create notification');
+    }
   }
 
   async markRead(id) {
@@ -104,9 +114,13 @@ class MongoNotificationRepository {
       inAppEnabled: prefs.inAppEnabled !== undefined ? Boolean(prefs.inAppEnabled) : current.inAppEnabled,
       emailEnabled: prefs.emailEnabled !== undefined ? Boolean(prefs.emailEnabled) : current.emailEnabled,
     };
-    await UserModel.findByIdAndUpdate(userId, {
-      $set: { notificationPreferences: next },
-    });
+    try {
+      await UserModel.findByIdAndUpdate(userId, {
+        $set: { notificationPreferences: next },
+      });
+    } catch (err) {
+      rethrowMongoError(err, 'Unable to update notification preferences');
+    }
     return next;
   }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { productsApi } from '../../api/products.api';
 import { warrantiesApi } from '../../api/warranties.api';
@@ -38,6 +38,7 @@ export function RegisterProductPage() {
   const [uploadedInvoice, setUploadedInvoice] = useState(null);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [fileError, setFileError] = useState('');
+  const fileInputRef = useRef(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -326,6 +327,7 @@ export function RegisterProductPage() {
                 </div>
 
                 <input
+                  ref={fileInputRef}
                   id="reg-invoice-file"
                   type="file"
                   accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
@@ -341,11 +343,16 @@ export function RegisterProductPage() {
                 {uploadedInvoice && (
                   <div className="flex items-center justify-between px-gutter-sm py-1.5 rounded bg-surface-card border border-outline text-body-sm">
                     <span className="font-mono text-mono-sm text-on-surface truncate">
-                      {uploadedInvoice.originalFileName} ({(uploadedInvoice.fileSize / 1024).toFixed(1)} KB)
+                      {uploadedInvoice.originalFileName} ({((uploadedInvoice.fileSize || 0) / 1024).toFixed(1)} KB)
                     </span>
                     <button
                       type="button"
-                      onClick={() => setUploadedInvoice(null)}
+                      onClick={() => {
+                        const oldId = uploadedInvoice?.id;
+                        setUploadedInvoice(null);
+                        if (fileInputRef.current) fileInputRef.current.value = '';
+                        if (oldId) filesApi.deleteFile(oldId).catch(() => {});
+                      }}
                       className="text-on-surface-muted hover:text-error font-label text-label-sm cursor-pointer"
                     >
                       Remove

@@ -10,6 +10,7 @@ import { serviceRequestsApi } from '../../api/serviceRequests.api';
 import { AppShell } from '../../components/layout/AppShell';
 import { Button } from '../../components/ui/Button';
 import { Badge, getToneForStatus } from '../../components/ui/Badge';
+import { Alert } from '../../components/ui/Alert';
 
 const PENDING_REVIEW_STATUSES = ['Submitted', 'Under Review', 'More Information Required'];
 const APPROVED_ACTIVE_STATUSES = [
@@ -39,11 +40,13 @@ export function ManufacturerDashboardPage() {
   const [claims, setClaims] = useState([]);
   const [serviceRequests, setServiceRequests] = useState([]);
   const [partnerRels, setPartnerRels] = useState([]);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     let active = true;
     async function loadWorkspaceMeta() {
       if (!activeBusiness?.id) return;
+      setLoadError('');
       try {
         const [membersRes, relRes, prodRes, polRes, regRes, claimRes, srRes] = await Promise.all([
           businessesApi.listMembers(activeBusiness.id),
@@ -67,8 +70,10 @@ export function ManufacturerDashboardPage() {
           setClaims(claimRes.data?.claims || []);
           setServiceRequests(srRes.data?.serviceRequests || []);
         }
-      } catch {
-        // Non-blocking overview load
+      } catch (err) {
+        if (active) {
+          setLoadError(err.message || 'Unable to load manufacturer overview metrics.');
+        }
       }
     }
     loadWorkspaceMeta();
@@ -211,6 +216,7 @@ export function ManufacturerDashboardPage() {
       </section>
 
       {/* Active Workspace Foundation Strip */}
+      {loadError && <Alert tone="error">{loadError}</Alert>}
       {activeBusiness && (
         <section className="bg-surface-sidebar border border-outline rounded-md px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
           <div className="flex flex-wrap items-center gap-gutter-md">

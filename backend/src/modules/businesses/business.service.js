@@ -33,6 +33,16 @@ const {
 } = require('../../utils/AppError');
 
 async function createBusiness(actor, payload) {
+  const isSuperAdmin = actor.role === ROLES.SUPER_ADMIN;
+  if (!isSuperAdmin) {
+    const expectedRole = BUSINESS_TYPE_TO_ROLE[payload.businessType];
+    if (!expectedRole || expectedRole !== actor.role) {
+      throw new ForbiddenError(
+        `Your role (${actor.role}) cannot create a ${payload.businessType} workspace`
+      );
+    }
+  }
+
   const existing = await businessRepository.findByEmail(payload.email);
   if (existing) {
     throw new ConflictError('A business with this email already exists', [
@@ -40,7 +50,6 @@ async function createBusiness(actor, payload) {
     ]);
   }
 
-  const isSuperAdmin = actor.role === ROLES.SUPER_ADMIN;
   const status = isSuperAdmin && payload.status
     ? payload.status
     : isSuperAdmin
@@ -130,7 +139,7 @@ async function getBusinessDetails(tenantContext) {
   };
 }
 
-async function updateBusiness(businessId, payload) {
+async function updateBusiness(businessId, payload, actor = null) {
   if (payload.email) {
     const existing = await businessRepository.findByEmail(payload.email);
     if (existing && existing.id !== businessId) {
@@ -140,22 +149,25 @@ async function updateBusiness(businessId, payload) {
     }
   }
 
+  const before = await businessRepository.findById(businessId);
   const updated = await businessRepository.updateById(businessId, payload);
   if (!updated) {
     throw new NotFoundError('Business workspace not found');
   }
   await auditLogService.recordAudit({
+    actor,
     businessId: updated.id,
     action: 'BUSINESS_UPDATED',
     entityType: 'Business',
     entityId: updated.id,
     description: `Business workspace "${updated.name}" updated`,
+    before: before ? { name: before.name, status: before.status } : null,
     after: { name: updated.name, status: updated.status },
   });
   return sanitizeBusiness(updated);
 }
 
-async function updateBusinessStatus(businessId, { status }) {
+async function updateBusinessStatus(businessId, { status }, actor = null) {
   const before = await businessRepository.findById(businessId);
   const beforeStatus = before ? before.status : null;
   const updated = await businessRepository.updateById(businessId, { status });
@@ -163,7 +175,8 @@ async function updateBusinessStatus(businessId, { status }) {
     throw new NotFoundError('Business workspace not found');
   }
   await auditLogService.recordAudit({
-    actorRole: 'super_admin',
+    actor,
+    actorRole: actor?.role || 'super_admin',
     businessId: updated.id,
     action: 'BUSINESS_STATUS_UPDATED',
     entityType: 'Business',
@@ -277,6 +290,24 @@ async function acceptInvitation(actor, { token }) {
   if (!business) {
     throw new NotFoundError('Target business workspace no longer exists');
   }
+  if (
+    business.status === BUSINESS_STATUSES.SUSPENDED ||
+    business.status === BUSINESS_STATUSES.DEACTIVATED
+  ) {
+    throw new ForbiddenError(`Target business workspace is currently ${business.status}`);
+  }
+
+  const mappedRole = BUSINESS_TYPE_TO_ROLE[business.businessType];
+  if (
+    actor.role !== ROLES.CUSTOMER &&
+    actor.role !== ROLES.SUPER_ADMIN &&
+    mappedRole &&
+    actor.role !== mappedRole
+  ) {
+    throw new ForbiddenError(
+      `Accounts with role ${actor.role} cannot accept invitations for a ${business.businessType} workspace`
+    );
+  }
 
   const existingMembership = await membershipRepository.findByUserAndBusiness(
     actor.id,
@@ -354,6 +385,27 @@ async function updateMembership(actor, membershipId, payload) {
 
   await assertCanManageMembership(actor, membership);
 
+  const nextRole = payload.role !== undefined ? payload.role : membership.role;
+  const nextStatus =
+    payload.membershipStatus !== undefined ? payload.membershipStatus : membership.membershipStatus;
+  if (
+    membership.role === MEMBERSHIP_ROLES.ADMIN &&
+    membership.membershipStatus === MEMBERSHIP_STATUSES.ACTIVE &&
+    (nextRole !== MEMBERSHIP_ROLES.ADMIN || nextStatus !== MEMBERSHIP_STATUSES.ACTIVE)
+  ) {
+    const activeMembers = await membershipRepository.findByBusinessId(membership.businessId, {
+      membershipStatus: MEMBERSHIP_STATUSES.ACTIVE,
+    });
+    const otherAdmins = activeMembers.filter(
+      (m) => m.id !== membership.id && m.role === MEMBERSHIP_ROLES.ADMIN
+    );
+    if (otherAdmins.length === 0) {
+      throw new ValidationError('Cannot demote or deactivate the last active Business Admin', [
+        { field: 'role', message: 'Business must retain at least one active Business Admin' },
+      ], 422);
+    }
+  }
+
   const before = { role: membership.role, permissions: membership.permissions, membershipStatus: membership.membershipStatus };
   const updated = await membershipRepository.updateById(membershipId, payload);
   await auditLogService.recordAudit({
@@ -427,11 +479,14 @@ async function listBusinessRelationships(businessId) {
   return enriched;
 }
 
-async function createBusinessRelationship(sourceBusiness, { targetBusinessId, relationshipType }) {
+async function createBusinessRelationship(sourceBusiness, { targetBusinessId, relationshipType }, actor = null) {
   if (sourceBusiness.businessType !== BUSINESS_TYPES.MANUFACTURER) {
     throw new ValidationError('Only Manufacturer workspaces can initiate partner relationships', [
       { field: 'sourceBusinessId', message: 'Source business must be a Manufacturer' },
     ], 422);
+  }
+  if (sourceBusiness.status !== BUSINESS_STATUSES.ACTIVE) {
+    throw new ForbiddenError(`Source business workspace is currently ${sourceBusiness.status}`);
   }
 
   if (sourceBusiness.id === targetBusinessId) {
@@ -443,6 +498,11 @@ async function createBusinessRelationship(sourceBusiness, { targetBusinessId, re
   const targetBusiness = await businessRepository.findById(targetBusinessId);
   if (!targetBusiness) {
     throw new NotFoundError('Target business workspace not found');
+  }
+  if (targetBusiness.status !== BUSINESS_STATUSES.ACTIVE) {
+    throw new ValidationError('Target business workspace must be Active before authorizing a relationship', [
+      { field: 'targetBusinessId', message: `Target business status is ${targetBusiness.status}` },
+    ], 422);
   }
 
   if (
@@ -483,6 +543,7 @@ async function createBusinessRelationship(sourceBusiness, { targetBusinessId, re
   });
 
   await auditLogService.recordAudit({
+    actor,
     businessId: sourceBusiness.id,
     action: 'RELATIONSHIP_CREATED',
     entityType: 'BusinessRelationship',

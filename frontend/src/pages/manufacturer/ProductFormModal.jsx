@@ -119,13 +119,21 @@ export function ProductFormModal({ open, onClose, initialProduct = null, onSaved
       setErrorMsg('Product name must be at least 2 characters.');
       return;
     }
-    if (!form.brand.trim() || !form.modelNumber.trim()) {
-      setErrorMsg('Brand and model number are required.');
+    if (!form.brand.trim() || form.modelNumber.trim().length < 2) {
+      setErrorMsg('Brand and model number (min 2 characters) are required.');
       return;
     }
     if (form.description.trim().length < 5) {
       setErrorMsg('Product description must be at least 5 characters.');
       return;
+    }
+    if (form.serialPattern.trim()) {
+      try {
+        new RegExp(form.serialPattern.trim());
+      } catch {
+        setErrorMsg('Serial number validation pattern must be a valid regular expression.');
+        return;
+      }
     }
 
     const payload = {

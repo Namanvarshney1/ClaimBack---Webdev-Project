@@ -7,7 +7,7 @@ import { Badge, getToneForStatus } from '../../components/ui/Badge';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Table } from '../../components/ui/Table';
-import { ErrorState } from '../../components/ui/States';
+import { ErrorState, LoadingState, EmptyState } from '../../components/ui/States';
 import { claimsApi } from '../../api/claims.api';
 import { ExportCsvButton } from '../../components/part4/ExportCsvButton';
 
@@ -194,7 +194,14 @@ export function MyClaimsPage() {
             </div>
 
             <div className="md:hidden space-y-gutter-md">
-              {claims.map((row) => (
+              {loading && <LoadingState label="Loading claims..." />}
+              {!loading && claims.length === 0 && (
+                <EmptyState
+                  title="No claims submitted yet"
+                  description="Once you file a warranty claim on a verified registered product, it will appear here."
+                />
+              )}
+              {!loading && claims.map((row) => (
                 <Card key={row.id}>
                   <div className="flex items-start justify-between gap-gutter-sm">
                     <div>

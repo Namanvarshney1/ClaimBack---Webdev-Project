@@ -102,13 +102,17 @@ const registeredProductSchema = new mongoose.Schema(
     },
     correctionRequests: {
       type: [
-        {
-          requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-          requestedFields: { type: mongoose.Schema.Types.Mixed },
-          reason: { type: String },
-          status: { type: String, default: 'Pending' },
-          requestedAt: { type: Date, default: Date.now },
-        },
+        new mongoose.Schema(
+          {
+            id: { type: String, trim: true },
+            requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+            requestedFields: { type: mongoose.Schema.Types.Mixed },
+            reason: { type: String },
+            status: { type: String, default: 'Pending' },
+            requestedAt: { type: Date, default: Date.now },
+          },
+          { _id: false }
+        ),
       ],
       default: [],
     },
@@ -120,6 +124,8 @@ const registeredProductSchema = new mongoose.Schema(
 );
 
 registeredProductSchema.index({ customerId: 1, createdAt: -1 });
+registeredProductSchema.index({ manufacturerId: 1, createdAt: -1 });
+registeredProductSchema.index({ retailerId: 1, createdAt: -1 });
 registeredProductSchema.index({ manufacturerId: 1, productId: 1, serialNumber: 1 });
 registeredProductSchema.index({ manufacturerId: 1, verificationStatus: 1 });
 

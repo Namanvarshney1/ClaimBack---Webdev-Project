@@ -63,8 +63,15 @@ export function AuthProvider({ children }) {
       }
     }
     restoreSession();
+    function handleSessionExpired() {
+      if (mounted) {
+        clearSession();
+      }
+    }
+    window.addEventListener('cb:session-expired', handleSessionExpired);
     return () => {
       mounted = false;
+      window.removeEventListener('cb:session-expired', handleSessionExpired);
     };
   }, [applySession, clearSession]);
 
@@ -99,10 +106,9 @@ export function AuthProvider({ children }) {
     const { user: u, memberships: m, activeBusiness: b } = response.data;
     setUser(u);
     setMemberships(m || []);
-    if (b) {
-      setActiveBusiness(b);
-      setActiveBusinessHeader(b.id);
-    }
+    const nextBusiness = b || null;
+    setActiveBusiness(nextBusiness);
+    setActiveBusinessHeader(nextBusiness?.id || null);
     return response.data;
   }, []);
 

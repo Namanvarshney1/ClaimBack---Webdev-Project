@@ -42,6 +42,7 @@ class MongoAuditLogRepository {
       userAgent: data.userAgent || null,
       requestId: data.requestId || null,
       timestamp: now,
+      createdAt: now,
     });
     return serializeAuditDoc(created);
   }

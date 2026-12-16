@@ -108,7 +108,7 @@ async function submitCustomerClaimViaUI(page, description, attachEvidence = true
   await page.locator('#claim-issue-category').selectOption('Display / Screen');
   await page.locator('#claim-description').fill(description);
   if (attachEvidence) {
-    await page.locator('#claim-evidence-upload-input').setInputFiles(pngEvidencePayload('screen-defect.png'));
+    await page.getByTestId('evidence-upload-input').first().setInputFiles(pngEvidencePayload('screen-defect.png'));
     await page.getByText('screen-defect.png').waitFor({ timeout: 10000 });
   }
   await page.getByRole('button', { name: 'Review Claim' }).click();
@@ -272,7 +272,7 @@ async function run() {
     await loginViaUI(page, 'customer@claimback.demo');
     await page.goto(`${BASE_URL}/customer/claims/${claimC.claimId}`, { waitUntil: 'networkidle' });
     await page.locator('#cust-info-response').fill('Attached requested close-up pixel photo with underside serial.');
-    await page.locator('#claim-evidence-upload-input').setInputFiles(pngEvidencePayload('pixel-closeup.png'));
+    await page.getByTestId('evidence-upload-input').first().setInputFiles(pngEvidencePayload('pixel-closeup.png'));
     await page.getByText('pixel-closeup.png').waitFor({ timeout: 10000 });
     await page.getByRole('button', { name: 'Submit Response' }).click();
     await page.getByText('Your response and supporting evidence were submitted for manufacturer review.').waitFor({ timeout: 10000 });

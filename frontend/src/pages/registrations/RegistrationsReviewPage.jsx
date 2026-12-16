@@ -11,6 +11,7 @@ import { Modal } from '../../components/ui/Modal';
 import { Alert } from '../../components/ui/Alert';
 import { ErrorState } from '../../components/ui/States';
 import { InvoicePreviewButton } from '../../components/part2/InvoicePreviewButton';
+import { useAuth } from '../../context/AuthContext';
 import { ExportCsvButton } from '../../components/part4/ExportCsvButton';
 
 const VERIFICATION_OPTIONS = [
@@ -25,6 +26,7 @@ export function RegistrationsReviewPage({
   title = 'Product Registrations & Verification',
   subtitle = 'Review submitted customer purchases, inspect invoices, and activate digital warranty coverage.',
 }) {
+  const { activeBusiness } = useAuth();
   const [registrations, setRegistrations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -51,7 +53,7 @@ export function RegistrationsReviewPage({
 
   useEffect(() => {
     loadRegistrations();
-  }, [search, verificationStatus]);
+  }, [search, verificationStatus, activeBusiness?.id]);
 
   async function handleDecision(decision) {
     if (!selected) return;

@@ -132,6 +132,14 @@ async function linkSupportingEvidence(actorId, claim, evidenceIds = [], serviceR
     if (doc.uploadedBy !== actorId) {
       throw new ForbiddenError('Cannot attach evidence uploaded by another user');
     }
+    if (doc.registeredProductId) {
+      throw new ValidationError('Registration invoices cannot be linked as service evidence', [
+        { field: 'supportingEvidenceIds', message: 'Upload dedicated service evidence files' },
+      ], 422);
+    }
+    if (doc.claimId && doc.claimId !== claim.id) {
+      throw new ConflictError('Supporting evidence is already linked to another claim');
+    }
     await invoiceRepository.updateById(doc.id, {
       claimId: claim.id,
       serviceRequestId,
@@ -425,6 +433,11 @@ async function submitInspection(actor, tenant, id, payload) {
       { field: 'claimStatus', message: 'Wait until the manufacturer resumes claim review' },
     ], 422);
   }
+  if (![CLAIM_STATUSES.SERVICE_ASSIGNED, CLAIM_STATUSES.INSPECTION_IN_PROGRESS].includes(claim.status)) {
+    throw new ValidationError(`Cannot record inspection while claim is "${claim.status}"`, [
+      { field: 'claimStatus', message: `Claim status ${claim.status} does not accept new inspections` },
+    ], 422);
+  }
   if (claim.status === CLAIM_STATUSES.SERVICE_ASSIGNED) {
     validateClaimTransition({
       currentStatus: claim.status,
@@ -526,6 +539,17 @@ async function updateRepairStatus(actor, tenant, id, { repairStatus, repairDetai
       { field: 'claimStatus', message: 'Wait until the manufacturer resumes claim review' },
     ], 422);
   }
+  if (
+    ![
+      CLAIM_STATUSES.SERVICE_ASSIGNED,
+      CLAIM_STATUSES.INSPECTION_IN_PROGRESS,
+      CLAIM_STATUSES.REPAIR_IN_PROGRESS,
+    ].includes(claim.status)
+  ) {
+    throw new ValidationError(`Cannot update repair status while claim is "${claim.status}"`, [
+      { field: 'claimStatus', message: `Claim status ${claim.status} cannot accept repair updates` },
+    ], 422);
+  }
 
   const previousStatus = claim.status;
   let nextClaimStatus = claim.status;
@@ -616,6 +640,17 @@ async function submitFinalReport(actor, tenant, id, { resolutionType, summary, p
   if (claim.status === CLAIM_STATUSES.ON_HOLD) {
     throw new ValidationError('Cannot submit final service report while claim is On Hold', [
       { field: 'claimStatus', message: 'Wait until the manufacturer resumes claim review' },
+    ], 422);
+  }
+  if (
+    ![
+      CLAIM_STATUSES.SERVICE_ASSIGNED,
+      CLAIM_STATUSES.INSPECTION_IN_PROGRESS,
+      CLAIM_STATUSES.REPAIR_IN_PROGRESS,
+    ].includes(claim.status)
+  ) {
+    throw new ValidationError(`Cannot submit final report while claim is "${claim.status}"`, [
+      { field: 'claimStatus', message: `Claim status ${claim.status} does not accept final service reports` },
     ], 422);
   }
 

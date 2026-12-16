@@ -7,8 +7,9 @@ import { Badge, getToneForStatus } from '../../components/ui/Badge';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Table } from '../../components/ui/Table';
-import { ErrorState } from '../../components/ui/States';
+import { ErrorState, LoadingState, EmptyState } from '../../components/ui/States';
 import { claimsApi } from '../../api/claims.api';
+import { useAuth } from '../../context/AuthContext';
 import { ExportCsvButton } from '../../components/part4/ExportCsvButton';
 
 const CLAIM_STATUS_OPTIONS = [
@@ -53,6 +54,7 @@ export function ClaimsQueuePage({
   subtitle = 'Review submitted warranty claims, inspect eligibility determinations, and assign service centers.',
   detailBasePath = '/manufacturer/claims',
 }) {
+  const { activeBusiness } = useAuth();
   const [claims, setClaims] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -82,7 +84,7 @@ export function ClaimsQueuePage({
     } finally {
       setLoading(false);
     }
-  }, [search, status, issueCategory, sortOrder, page]);
+  }, [search, status, issueCategory, sortOrder, page, activeBusiness?.id]);
 
   useEffect(() => {
     loadClaims();
@@ -236,7 +238,14 @@ export function ClaimsQueuePage({
             </div>
 
             <div className="md:hidden space-y-gutter-md">
-              {claims.map((row) => (
+              {loading && <LoadingState label="Loading claims queue..." />}
+              {!loading && claims.length === 0 && (
+                <EmptyState
+                  title="No claims found"
+                  description="No claims match the selected filters in this workspace."
+                />
+              )}
+              {!loading && claims.map((row) => (
                 <Card key={row.id}>
                   <div className="flex items-start justify-between gap-gutter-sm">
                     <div>

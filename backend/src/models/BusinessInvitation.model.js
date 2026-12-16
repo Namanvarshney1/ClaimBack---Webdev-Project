@@ -63,6 +63,8 @@ const businessInvitationSchema = new mongoose.Schema(
   }
 );
 
+businessInvitationSchema.index({ businessId: 1, email: 1, status: 1 });
+
 module.exports =
   mongoose.models.BusinessInvitation ||
   mongoose.model('BusinessInvitation', businessInvitationSchema);

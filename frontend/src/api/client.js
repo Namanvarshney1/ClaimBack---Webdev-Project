@@ -75,6 +75,9 @@ export async function apiRequest(path, options = {}, { retryOnUnauthorized = tru
       await refreshAccessToken();
       return apiRequest(path, options, { retryOnUnauthorized: false });
     } catch (refreshErr) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('cb:session-expired'));
+      }
       throw refreshErr;
     }
   }
@@ -108,8 +111,15 @@ export async function apiFetchBlob(path, { retryOnUnauthorized = true } = {}) {
   });
 
   if (response.status === 401 && retryOnUnauthorized) {
-    await refreshAccessToken();
-    return apiFetchBlob(path, { retryOnUnauthorized: false });
+    try {
+      await refreshAccessToken();
+      return apiFetchBlob(path, { retryOnUnauthorized: false });
+    } catch (refreshErr) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('cb:session-expired'));
+      }
+      throw refreshErr;
+    }
   }
 
   if (!response.ok) {

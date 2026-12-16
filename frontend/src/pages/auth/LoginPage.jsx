@@ -21,7 +21,6 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
@@ -43,7 +42,7 @@ export function LoginPage() {
 
     setSubmitting(true);
     try {
-      const session = await login({ email: trimmedEmail, password, rememberMe });
+      const session = await login({ email: trimmedEmail, password });
       const redirectTo =
         location.state?.from?.pathname || getDashboardPathForRole(session.user.role);
       navigate(redirectTo, { replace: true });
@@ -149,20 +148,6 @@ export function LoginPage() {
                 autoComplete="current-password"
                 required
               />
-            </div>
-
-            <div className="flex items-center justify-between pt-gutter-xs">
-              <label className="inline-flex items-center gap-gutter-sm cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded-sm bg-surface border-outline text-primary focus:ring-secondary focus:ring-offset-0"
-                />
-                <span className="font-body text-body-sm text-on-surface-muted">
-                  Keep me signed in for 30 days
-                </span>
-              </label>
             </div>
 
             {errorMsg && <Alert tone="error">{errorMsg}</Alert>}

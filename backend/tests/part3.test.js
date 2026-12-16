@@ -968,4 +968,110 @@ describe('ClaimBack Part 3 — Claims, Service Operations & Notifications API', 
     assert.equal(claimCheck.json.data.claim.status, 'Inspection In Progress');
     assert.equal(claimCheck.json.data.claim.assignedServiceCenterId, 'biz_apexrepair_01');
   });
+
+  it('blocks cross-claim evidence reuse and prevents service inspection regression on active repairs', async () => {
+    const custToken = await login('customer@claimback.demo');
+    const mfgAToken = await login('manufacturer@novatech.demo');
+    const svcToken = await login('service@apexrepair.demo');
+
+    // Create and verify a fresh second product registration so issueDate is clock-independent
+    const newRegRes = await request('/registrations', {
+      method: 'POST',
+      token: custToken,
+      body: {
+        productId: 'prd_novaphone_x',
+        serialNumber: 'NPX-CROSS-EV-01',
+        purchaseDate: recentIsoDate(15),
+      },
+    });
+    assert.equal(newRegRes.status, 201);
+    const secondRegId = newRegRes.json.data.registration.id;
+    const verifyReg2 = await request(`/registrations/${secondRegId}/verify`, {
+      method: 'POST',
+      token: mfgAToken,
+      body: { decision: 'Verified' },
+    });
+    assert.equal(verifyReg2.status, 200);
+
+    // Submit claim 1 with its own evidence file
+    const ev1 = await request('/files/claim-evidence', {
+      method: 'POST',
+      token: custToken,
+      body: makeEvidenceFormData('ev-claim1.png'),
+    });
+    const ev1Id = ev1.json.data.file.id;
+
+    const clm1 = await request('/claims', {
+      method: 'POST',
+      token: custToken,
+      body: {
+        registeredProductId: 'reg_demo_01',
+        issueCategory: 'Hardware Malfunction',
+        description: 'SSD controller disconnects randomly.',
+        issueDate: recentIsoDate(3),
+        evidenceIds: [ev1Id],
+      },
+    });
+    assert.equal(clm1.status, 201);
+
+    // Reusing evidence already attached to Claim 1 in another claim must be blocked (409)
+    const cust2Claim = await request('/claims', {
+      method: 'POST',
+      token: custToken,
+      body: {
+        registeredProductId: secondRegId,
+        issueCategory: 'Display / Screen',
+        description: 'Attempting to attach Claim 1 evidence to another claim.',
+        issueDate: recentIsoDate(2),
+        evidenceIds: [ev1Id],
+      },
+    });
+    assert.equal(cust2Claim.status, 409);
+
+    // Registration invoice cannot be reused directly as claim evidence (422)
+    const invAsEvidence = await request('/claims', {
+      method: 'POST',
+      token: custToken,
+      body: {
+        registeredProductId: secondRegId,
+        issueCategory: 'Display / Screen',
+        description: 'Attempting to attach registration invoice as claim evidence.',
+        issueDate: recentIsoDate(2),
+        evidenceIds: ['inv_demo_01'],
+      },
+    });
+    assert.equal(invAsEvidence.status, 422);
+
+    // Advance Claim 1 through Approval -> Assign -> Accept -> Inspection -> Repair In Progress
+    await request(`/claims/${clm1.json.data.claim.id}/review`, {
+      method: 'POST',
+      token: mfgAToken,
+      body: { decision: 'Approved', note: 'Approved for repair check' },
+    });
+    const assign = await request(`/claims/${clm1.json.data.claim.id}/assign-service-center`, {
+      method: 'POST',
+      token: mfgAToken,
+      body: { serviceCenterId: 'biz_apexrepair_01' },
+    });
+    const srId = assign.json.data.serviceRequest.id;
+    await request(`/service-requests/${srId}/accept`, { method: 'POST', token: svcToken });
+    await request(`/service-requests/${srId}/status`, {
+      method: 'PATCH',
+      token: svcToken,
+      body: { repairStatus: 'Repair In Progress', repairDetails: 'Replacing storage module.' },
+    });
+
+    // Submitting a new inspection while claim is already in Repair In Progress must be blocked (422)
+    const regressInspect = await request(`/service-requests/${srId}/inspection`, {
+      method: 'POST',
+      token: svcToken,
+      body: {
+        inspectionDate: recentIsoDate(1),
+        diagnosis: 'Late inspection attempt',
+        productCondition: 'Open bench',
+        findings: 'Should be rejected when repair already started',
+      },
+    });
+    assert.equal(regressInspect.status, 422);
+  });
 });

@@ -42,7 +42,11 @@ async function getBusinessById(req, res, next) {
 
 async function updateBusiness(req, res, next) {
   try {
-    const business = await businessService.updateBusiness(req.tenant.businessId, req.body);
+    const business = await businessService.updateBusiness(
+      req.tenant.businessId,
+      req.body,
+      req.user
+    );
     return sendSuccess(res, {
       statusCode: 200,
       message: 'Business profile updated successfully',
@@ -55,7 +59,11 @@ async function updateBusiness(req, res, next) {
 
 async function updateBusinessStatus(req, res, next) {
   try {
-    const business = await businessService.updateBusinessStatus(req.params.id, req.body);
+    const business = await businessService.updateBusinessStatus(
+      req.params.id,
+      req.body,
+      req.user
+    );
     return sendSuccess(res, {
       statusCode: 200,
       message: 'Business status updated successfully',
@@ -169,7 +177,8 @@ async function createRelationship(req, res, next) {
   try {
     const relationship = await businessService.createBusinessRelationship(
       req.tenant.business,
-      req.body
+      req.body,
+      req.user
     );
     return sendSuccess(res, {
       statusCode: 201,

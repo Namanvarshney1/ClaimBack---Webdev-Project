@@ -56,6 +56,11 @@ class MongoClaimRepository {
       const exists = await ClaimModel.exists({ claimNumber: candidate });
       if (!exists) return candidate;
     }
+    for (let suffix = 0; suffix < 10; suffix += 1) {
+      const fallback = `CB-${year}-${String((Date.now() + suffix) % 1000000).padStart(6, '0')}`;
+      const exists = await ClaimModel.exists({ claimNumber: fallback });
+      if (!exists) return fallback;
+    }
     return `CB-${year}-${String(Date.now()).slice(-6)}`;
   }
 

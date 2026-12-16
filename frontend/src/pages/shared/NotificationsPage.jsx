@@ -27,9 +27,12 @@ export function NotificationsPage() {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [prefs, setPrefs] = useState({ inAppEnabled: true, emailEnabled: false });
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, totalPages: 1 });
+  const [prefs, setPrefs] = useState({ inAppEnabled: true, emailEnabled: true });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [prefBanner, setPrefBanner] = useState('');
 
   const loadData = useCallback(async () => {
@@ -37,10 +40,11 @@ export function NotificationsPage() {
     setError('');
     try {
       const [listRes, prefRes] = await Promise.all([
-        notificationsApi.list({ unreadOnly: unreadOnly ? 'true' : '', limit: 50 }),
+        notificationsApi.list({ unreadOnly: unreadOnly ? 'true' : '', page, limit: 20 }),
         notificationsApi.getPreferences(),
       ]);
       setNotifications(listRes.data?.notifications || []);
+      setPagination(listRes.data?.pagination || { total: 0, page: 1, totalPages: 1 });
       setUnreadCount(listRes.data?.unreadCount ?? 0);
       if (prefRes.data?.preferences) {
         setPrefs(prefRes.data.preferences);
@@ -50,27 +54,29 @@ export function NotificationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [unreadOnly]);
+  }, [unreadOnly, page]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
   async function handleMarkRead(notifId) {
+    setActionError('');
     try {
       await notificationsApi.markRead(notifId);
       await loadData();
-    } catch {
-      // ignore
+    } catch (err) {
+      setActionError(err.message || 'Unable to mark notification as read.');
     }
   }
 
   async function handleMarkAllRead() {
+    setActionError('');
     try {
       await notificationsApi.markAllRead();
       await loadData();
-    } catch {
-      // ignore
+    } catch (err) {
+      setActionError(err.message || 'Unable to mark all notifications as read.');
     }
   }
 
@@ -78,12 +84,14 @@ export function NotificationsPage() {
     const nextPrefs = { ...prefs, [key]: !prefs[key] };
     setPrefs(nextPrefs);
     setPrefBanner('');
+    setActionError('');
     try {
       const res = await notificationsApi.updatePreferences(nextPrefs);
       if (res.data?.preferences) setPrefs(res.data.preferences);
       setPrefBanner('Notification preferences updated.');
-    } catch {
+    } catch (err) {
       setPrefs(prefs);
+      setActionError(err.message || 'Unable to update notification preferences.');
     }
   }
 
@@ -152,6 +160,7 @@ export function NotificationsPage() {
           </div>
         </Card>
 
+        {actionError && <Alert tone="error">{actionError}</Alert>}
         {loading && <LoadingState label="Loading notifications..." />}
         {!loading && error && <ErrorState message={error} onRetry={loadData} />}
 
@@ -203,6 +212,32 @@ export function NotificationsPage() {
               ))}
             </div>
           </Card>
+        )}
+
+        {pagination.totalPages > 1 && (
+          <div className="flex items-center justify-between">
+            <span className="font-body text-body-sm text-on-surface-muted">
+              Page {pagination.page} of {pagination.totalPages} ({pagination.total} notifications)
+            </span>
+            <div className="flex gap-gutter-xs">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                Previous
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= pagination.totalPages}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
         )}
       </div>
     </AppShell>

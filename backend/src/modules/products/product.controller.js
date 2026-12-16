@@ -3,7 +3,11 @@ const productService = require('./product.service');
 
 async function createProduct(req, res, next) {
   try {
-    const product = await productService.createProduct(req.tenant.businessId, req.body);
+    const product = await productService.createProduct(
+      req.tenant.businessId,
+      req.body,
+      req.user
+    );
     return sendSuccess(res, {
       statusCode: 201,
       message: 'Product created successfully',
@@ -45,7 +49,8 @@ async function updateProduct(req, res, next) {
     const product = await productService.updateProduct(
       req.tenant.businessId,
       req.params.id,
-      req.body
+      req.body,
+      req.user
     );
     return sendSuccess(res, {
       statusCode: 200,
@@ -62,7 +67,8 @@ async function updateProductStatus(req, res, next) {
     const product = await productService.updateProductStatus(
       req.tenant.businessId,
       req.params.id,
-      req.body
+      req.body,
+      req.user
     );
     return sendSuccess(res, {
       statusCode: 200,
@@ -76,7 +82,11 @@ async function updateProductStatus(req, res, next) {
 
 async function getAuthorizedRetailers(req, res, next) {
   try {
-    const retailers = await productService.getAuthorizedRetailersForProduct(req.params.id);
+    const retailers = await productService.getAuthorizedRetailersForProduct(
+      req.params.id,
+      req.user,
+      req.tenant
+    );
     return sendSuccess(res, {
       statusCode: 200,
       message: 'Authorized retailers retrieved',

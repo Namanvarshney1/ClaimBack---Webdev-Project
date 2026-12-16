@@ -64,7 +64,7 @@ export function InvoicePreviewButton({
         open={open}
         onClose={handleClose}
         title={invoice.originalFileName || 'Purchase Invoice'}
-        subtitle={`${invoice.mimeType} · ${(invoice.fileSize / 1024).toFixed(1)} KB`}
+        subtitle={`${invoice.mimeType || 'Document'} · ${((invoice.fileSize || 0) / 1024).toFixed(1)} KB`}
         maxWidth="max-w-2xl"
         footer={
           <div className="flex gap-gutter-sm">

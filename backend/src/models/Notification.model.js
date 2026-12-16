@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { NOTIFICATION_TYPES } = require('../config/constants');
 
 const notificationSchema = new mongoose.Schema(
   {
@@ -15,6 +16,7 @@ const notificationSchema = new mongoose.Schema(
     type: {
       type: String,
       required: true,
+      enum: Object.values(NOTIFICATION_TYPES),
       trim: true,
     },
     title: {

@@ -10,6 +10,7 @@ import { Table } from '../../components/ui/Table';
 import { Modal } from '../../components/ui/Modal';
 import { ErrorState } from '../../components/ui/States';
 import { PolicyFormModal } from './PolicyFormModal';
+import { useAuth } from '../../context/AuthContext';
 import { ExportCsvButton } from '../../components/part4/ExportCsvButton';
 
 const POLICY_STATUS_OPTIONS = [
@@ -19,6 +20,7 @@ const POLICY_STATUS_OPTIONS = [
 ];
 
 export function WarrantyPoliciesPage() {
+  const { activeBusiness } = useAuth();
   const [policies, setPolicies] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -48,7 +50,7 @@ export function WarrantyPoliciesPage() {
 
   useEffect(() => {
     loadPolicies();
-  }, [search]);
+  }, [search, activeBusiness?.id]);
 
   async function handleStatusChange(policyId, status) {
     try {

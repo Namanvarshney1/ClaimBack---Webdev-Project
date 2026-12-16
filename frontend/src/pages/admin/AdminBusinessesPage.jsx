@@ -74,6 +74,14 @@ export function AdminBusinessesPage() {
   async function handleCreateSubmit(e) {
     e.preventDefault();
     setCreateError('');
+    if (createForm.name.trim().length < 2) {
+      setCreateError('Business name must be at least 2 characters.');
+      return;
+    }
+    if (!createForm.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(createForm.email.trim())) {
+      setCreateError('Please enter a valid business email address.');
+      return;
+    }
     setCreating(true);
     try {
       await businessesApi.create(createForm);
